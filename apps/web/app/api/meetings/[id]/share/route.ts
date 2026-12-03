@@ -10,7 +10,7 @@ const ShareBodySchema = z.object({
   enabled: z.boolean(),
 });
 
-export function generateShareToken(): string {
+function generateShareToken(): string {
   return randomBytes(16).toString('base64url');
 }
 

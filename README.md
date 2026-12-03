@@ -4,10 +4,10 @@
 meeting audio in the browser, transcribe it live, and turn it into grounded decisions and action
 items — without a bot joining the call.
 
-> **Project status — Phase 1 (foundation) complete.** The monorepo, Supabase data layer with RLS,
-> authentication, API foundation, design system and dashboard shell are built and verified.
-> Recording, live transcription and AI notes land in the next phases. See
-> [`docs/PROGRESS.md`](docs/PROGRESS.md) for the verified gate ledger.
+> **Project status — Phases 1–4 implemented (all automated gates green).** The monorepo, Supabase RLS data layer,
+> capture-core + Deepgram Nova-3 streaming, MV3 Chrome/Edge extension, two-pass refinement, grounded AI notes,
+> Notion-style meeting workspace, search, MD/PDF export, share links, and permanent delete are built and verified.
+> See [`docs/PROGRESS.md`](docs/PROGRESS.md) for the verified gate ledger and pending manual browser/audio QA.
 
 ---
 
