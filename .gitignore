@@ -1,0 +1,43 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# builds
+.next/
+out/
+dist/
+build/
+.turbo/
+
+# tests
+coverage/
+
+# env & local secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+.claude/settings.local.json
+
+# local agent context / planning kit (not part of the product)
+.claude/
+prompts/
+CLAUDE.md
+docs/10-CLAUDE-CODE-DEEPSEEK-PLAYBOOK.md
+
+# deployment
+.vercel/
+
+# supabase local
+.supabase/
+supabase/.temp/
+
+# logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
