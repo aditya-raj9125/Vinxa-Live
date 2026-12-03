@@ -23,6 +23,7 @@ export interface ApiContext<TBody = undefined, TQuery = undefined> {
   supabase: SupabaseClient<Database>;
   body: TBody;
   query: TQuery;
+  params: Record<string, string>;
 }
 
 export type ApiHandler<TBody, TQuery> = (
@@ -107,7 +108,9 @@ export function withApi<TBody = undefined, TQuery = undefined>(
       const query =
         options.query === undefined ? (undefined as TQuery) : parseQuery(request, options.query);
 
-      const response = await handler(request, { requestId, user, supabase, body, query });
+      const meetingMatch = /\/api\/meetings\/([^/]+)/.exec(request.nextUrl.pathname);
+      const params: Record<string, string> = meetingMatch?.[1] ? { id: meetingMatch[1] } : {};
+      const response = await handler(request, { requestId, user, supabase, body, query, params });
       status = response.status;
       response.headers.set('x-request-id', requestId);
       return response;

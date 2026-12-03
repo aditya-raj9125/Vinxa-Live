@@ -20,6 +20,7 @@ const csp = [
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@vinxa/shared', '@vinxa/ui', '@vinxa/capture-core'],
+  serverExternalPackages: ['pdfkit'],
   poweredByHeader: false,
   async headers() {
     return [

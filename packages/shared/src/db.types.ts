@@ -30,6 +30,11 @@ type Source = 'mic' | 'tab';
 type SegmentPass = 'live' | 'refined';
 type ThemePreference = 'system' | 'dark' | 'light';
 type ConsentMethod = 'modal' | 'hotkey_countdown';
+export type JobKind = 'refine' | 'summarize' | 'title';
+export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'skipped';
+export type SummaryStatus = 'pending' | 'running' | 'done' | 'failed';
+export type ActionPriority = 'low' | 'medium' | 'high';
+export type ActionStatus = 'open' | 'done';
 
 interface TableShape<Row, Insert, Update> {
   Row: Row;
@@ -170,6 +175,58 @@ export type ClientErrorRow = {
   code: string | null;
   message: string;
   meta: Json;
+  created_at: string;
+}
+
+export type SummaryRow = {
+  id: string;
+  meeting_id: string;
+  model: string;
+  overview: string;
+  key_points: Json;
+  topics: Json;
+  chunk_summaries: Json;
+  status: SummaryStatus;
+  error: string | null;
+  generated_at: string | null;
+}
+
+export type DecisionRow = {
+  id: string;
+  meeting_id: string;
+  text: string;
+  rationale: string | null;
+  segment_ids: string[];
+  confidence: number | null;
+  created_by: 'ai' | 'user';
+  created_at: string;
+}
+
+export type ActionItemRow = {
+  id: string;
+  meeting_id: string;
+  task: string;
+  owner_name: string | null;
+  owner_speaker_id: string | null;
+  due_date: string | null;
+  due_text: string | null;
+  priority: ActionPriority | null;
+  status: ActionStatus;
+  segment_ids: string[];
+  created_by: 'ai' | 'user';
+  created_at: string;
+  updated_at: string;
+}
+
+export type JobRow = {
+  id: string;
+  meeting_id: string;
+  kind: JobKind;
+  status: JobStatus;
+  attempts: number;
+  last_error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
   created_at: string;
 }
 
@@ -402,6 +459,99 @@ export interface Database {
         },
         {
           meta?: Json;
+        }
+      >;
+      summaries: TableShape<
+        SummaryRow,
+        {
+          id?: string;
+          meeting_id: string;
+          model?: string;
+          overview?: string;
+          key_points?: Json;
+          topics?: Json;
+          chunk_summaries?: Json;
+          status?: SummaryStatus;
+          error?: string | null;
+          generated_at?: string | null;
+        },
+        {
+          model?: string;
+          overview?: string;
+          key_points?: Json;
+          topics?: Json;
+          chunk_summaries?: Json;
+          status?: SummaryStatus;
+          error?: string | null;
+          generated_at?: string | null;
+        }
+      >;
+      decisions: TableShape<
+        DecisionRow,
+        {
+          id?: string;
+          meeting_id: string;
+          text: string;
+          rationale?: string | null;
+          segment_ids?: string[];
+          confidence?: number | null;
+          created_by?: 'ai' | 'user';
+          created_at?: string;
+        },
+        {
+          text?: string;
+          rationale?: string | null;
+          segment_ids?: string[];
+          confidence?: number | null;
+        }
+      >;
+      action_items: TableShape<
+        ActionItemRow,
+        {
+          id?: string;
+          meeting_id: string;
+          task: string;
+          owner_name?: string | null;
+          owner_speaker_id?: string | null;
+          due_date?: string | null;
+          due_text?: string | null;
+          priority?: ActionPriority | null;
+          status?: ActionStatus;
+          segment_ids?: string[];
+          created_by?: 'ai' | 'user';
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          task?: string;
+          owner_name?: string | null;
+          owner_speaker_id?: string | null;
+          due_date?: string | null;
+          due_text?: string | null;
+          priority?: ActionPriority | null;
+          status?: ActionStatus;
+          segment_ids?: string[];
+        }
+      >;
+      jobs: TableShape<
+        JobRow,
+        {
+          id?: string;
+          meeting_id: string;
+          kind: JobKind;
+          status?: JobStatus;
+          attempts?: number;
+          last_error?: string | null;
+          started_at?: string | null;
+          finished_at?: string | null;
+          created_at?: string;
+        },
+        {
+          status?: JobStatus;
+          attempts?: number;
+          last_error?: string | null;
+          started_at?: string | null;
+          finished_at?: string | null;
         }
       >;
     };
