@@ -21,7 +21,7 @@ export interface SegmentRules {
   breakOnSpeakerChange: boolean;
 }
 
-export interface BuildSegmentsOptions extends Partial<SegmentRules> {}
+export type BuildSegmentsOptions = Partial<SegmentRules>;
 
 /** A finalized, persistable transcript segment produced from words. */
 export interface BuiltSegment {

@@ -25,6 +25,18 @@ export default [
     },
   },
   {
+    // AudioWorkletGlobalScope is not part of standard DOM globals.
+    files: ['**/public/worklets/**/*.js'],
+    languageOptions: {
+      globals: {
+        AudioWorkletProcessor: 'readonly',
+        registerProcessor: 'readonly',
+        sampleRate: 'readonly',
+        currentTime: 'readonly',
+      },
+    },
+  },
+  {
     files: ['**/*.tsx'],
     plugins: {
       'react-hooks': reactHooks,

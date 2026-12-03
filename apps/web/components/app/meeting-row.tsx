@@ -1,7 +1,8 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { ExternalLink, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { type MeetingRow as MeetingRowType, formatDuration } from '@vinxa/shared';
 import {
@@ -128,6 +129,12 @@ export function MeetingRow({ meeting }: { meeting: MeetingRowType }) {
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem asChild>
+            <Link href={`/app/meetings/${meeting.id}`}>
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              Open meeting
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={beginRename}>
             <Pencil className="h-4 w-4" aria-hidden="true" />
             Rename

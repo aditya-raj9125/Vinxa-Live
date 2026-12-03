@@ -1,6 +1,6 @@
 import { toAppError } from '@vinxa/shared';
 import type { SegmentAssembler } from '../assembler/SegmentAssembler';
-import { LatencyTracker } from './latency';
+import type { LatencyTracker } from './latency';
 import type {
   SttFinal,
   SttMetrics,

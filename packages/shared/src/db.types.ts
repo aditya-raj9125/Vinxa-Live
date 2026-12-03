@@ -135,6 +135,25 @@ export type ConsentRecordRow = {
   accepted_at: string;
 }
 
+export type RecordingRow = {
+  id: string;
+  meeting_id: string;
+  source: Source;
+  part: number;
+  start_ms: number;
+  duration_ms: number | null;
+  storage_path: string;
+  bytes: number | null;
+  mime_type: string;
+  created_at: string;
+}
+
+export type NotesDocRow = {
+  meeting_id: string;
+  content: Json;
+  updated_at: string;
+}
+
 export type DeletionReceiptRow = {
   id: string;
   owner_id: string;
@@ -321,6 +340,40 @@ export interface Database {
           announce_copied?: boolean;
         }
       >;
+      recordings: TableShape<
+        RecordingRow,
+        {
+          id?: string;
+          meeting_id: string;
+          source: Source;
+          part: number;
+          start_ms?: number;
+          duration_ms?: number | null;
+          storage_path: string;
+          bytes?: number | null;
+          mime_type?: string;
+          created_at?: string;
+        },
+        {
+          start_ms?: number;
+          duration_ms?: number | null;
+          storage_path?: string;
+          bytes?: number | null;
+          mime_type?: string;
+        }
+      >;
+      notes_docs: TableShape<
+        NotesDocRow,
+        {
+          meeting_id: string;
+          content?: Json;
+          updated_at?: string;
+        },
+        {
+          content?: Json;
+          updated_at?: string;
+        }
+      >;
       deletion_receipts: TableShape<
         DeletionReceiptRow,
         {
@@ -409,3 +462,4 @@ export type SettingsUpdate = Database['public']['Tables']['user_settings']['Upda
 export type SpeakerInsert = Database['public']['Tables']['speakers']['Insert'];
 export type SegmentInsert = Database['public']['Tables']['transcript_segments']['Insert'];
 export type ClientErrorInsert = Database['public']['Tables']['client_errors']['Insert'];
+export type RecordingInsert = Database['public']['Tables']['recordings']['Insert'];

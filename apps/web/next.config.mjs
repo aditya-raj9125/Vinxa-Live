@@ -19,7 +19,7 @@ const csp = [
 
 const nextConfig = {
   reactStrictMode: true,
-  transpilePackages: ['@vinxa/shared', '@vinxa/ui'],
+  transpilePackages: ['@vinxa/shared', '@vinxa/ui', '@vinxa/capture-core'],
   poweredByHeader: false,
   async headers() {
     return [

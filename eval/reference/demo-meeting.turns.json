@@ -1,0 +1,14 @@
+{
+  "description": "Speaker turns for the docs/11 §3 demo script. Times are rough; refine after recording.",
+  "turns": [
+    { "speaker": "Priya", "startMs": 0, "endMs": 6200 },
+    { "speaker": "Arjun", "startMs": 6500, "endMs": 13200 },
+    { "speaker": "Priya", "startMs": 13600, "endMs": 18800 },
+    { "speaker": "Arjun", "startMs": 19200, "endMs": 25000 },
+    { "speaker": "Priya", "startMs": 25400, "endMs": 31200 },
+    { "speaker": "Arjun", "startMs": 31600, "endMs": 37600 },
+    { "speaker": "Priya", "startMs": 38000, "endMs": 44600 },
+    { "speaker": "Arjun", "startMs": 45000, "endMs": 50200 },
+    { "speaker": "Priya", "startMs": 50600, "endMs": 57400 }
+  ]
+}

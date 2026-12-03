@@ -13,6 +13,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.0.0",
     "@vinxa/shared": "workspace:*",
     "zod": "^3.0.0"
   },

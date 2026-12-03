@@ -98,7 +98,7 @@ export class IndexedDbOutboxStorage implements OutboxStorage {
         try {
           request = action(store);
         } catch (error) {
-          reject(error);
+          reject(error instanceof Error ? error : new Error(String(error)));
           return;
         }
 

@@ -22,13 +22,14 @@ function segment(seq: number): SegmentInput {
   };
 }
 
-function makeSink(): OutboxSink {
-  return { persist: vi.fn(() => Promise.resolve()) };
+function makeSink(): { sink: OutboxSink; persist: ReturnType<typeof vi.fn> } {
+  const persist = vi.fn(() => Promise.resolve());
+  return { sink: { persist }, persist };
 }
 
 describe('Outbox', () => {
   it('dedupes by (meeting, source, pass, seq)', async () => {
-    const outbox = new Outbox(new MemoryOutboxStorage(), makeSink());
+    const outbox = new Outbox(new MemoryOutboxStorage(), makeSink().sink);
     await outbox.enqueue(segment(0));
     await outbox.enqueue(segment(0));
     expect(await outbox.size()).toBe(1);
@@ -36,7 +37,7 @@ describe('Outbox', () => {
 
   it('flushes due records and deletes them after acknowledgement', async () => {
     const storage = new MemoryOutboxStorage();
-    const sink = makeSink();
+    const { sink, persist } = makeSink();
     const outbox = new Outbox(storage, sink, { now: () => 1000 });
 
     await outbox.enqueue(segment(0));
@@ -44,14 +45,14 @@ describe('Outbox', () => {
     const result = await outbox.flush();
 
     expect(result).toEqual({ sent: 2, failed: 0 });
-    expect(sink.persist).toHaveBeenCalledTimes(1);
+    expect(persist).toHaveBeenCalledTimes(1);
     expect(await outbox.size()).toBe(0);
   });
 
   it('keeps failed records with attempts and a future retry time', async () => {
     const storage = new MemoryOutboxStorage();
-    const sink = makeSink();
-    vi.mocked(sink.persist).mockRejectedValueOnce(new Error('offline'));
+    const { sink, persist } = makeSink();
+    persist.mockRejectedValueOnce(new Error('offline'));
 
     let now = 1000;
     const outbox = new Outbox(storage, sink, { now: () => now });
@@ -72,8 +73,8 @@ describe('Outbox', () => {
   });
 
   it('drain retries until a flush succeeds', async () => {
-    const sink = makeSink();
-    vi.mocked(sink.persist)
+    const { sink, persist } = makeSink();
+    persist
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(undefined);
 

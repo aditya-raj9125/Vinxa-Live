@@ -12,6 +12,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "eval:stt": "tsx scripts/stt-eval/run.ts",
     "format": "prettier --write ."
   },
   "devDependencies": {
@@ -20,6 +21,7 @@
     "eslint-plugin-react-hooks": "latest",
     "globals": "latest",
     "prettier": "latest",
+    "tsx": "latest",
     "turbo": "latest",
     "typescript": "^5.0.0",
     "typescript-eslint": "latest"

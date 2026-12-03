@@ -3,11 +3,15 @@
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { CommandPalette, Keycap, Logo, ThemeToggle } from '@vinxa/ui';
+import { CommandPalette, Keycap, Logo, RecPill, ThemeToggle } from '@vinxa/ui';
+import { useRecorderStore } from '@/lib/stores/useRecorderStore';
 import { AvatarMenu } from './avatar-menu';
 
 export function AppHeader({ email }: { email: string }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const phase = useRecorderStore((state) => state.phase);
+  const elapsedMs = useRecorderStore((state) => state.elapsedMs);
+  const recording = phase === 'recording' || phase === 'paused';
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -28,7 +32,11 @@ export function AppHeader({ email }: { email: string }) {
           <Logo />
         </Link>
 
-        <button
+        <div className="flex items-center gap-2">
+          {recording ? (
+            <RecPill className="hidden sm:inline-flex" elapsedMs={elapsedMs} paused={phase === 'paused'} />
+          ) : null}
+          <button
           type="button"
           onClick={() => setPaletteOpen(true)}
           className="inline-flex h-9 items-center gap-2 rounded-pill border border-line bg-surface2 px-3 text-sm text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
@@ -39,7 +47,8 @@ export function AppHeader({ email }: { email: string }) {
           <span className="hidden md:inline-flex">
             <Keycap>⌘K</Keycap>
           </span>
-        </button>
+          </button>
+        </div>
 
         <div className="flex items-center gap-1">
           <ThemeToggle />

@@ -21,6 +21,11 @@
     "@radix-ui/react-tooltip": "latest",
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "^2.0.0",
+    "@tanstack/react-virtual": "latest",
+    "@tiptap/pm": "^2.0.0",
+    "@tiptap/react": "^2.0.0",
+    "@tiptap/starter-kit": "^2.0.0",
+    "@vinxa/capture-core": "workspace:*",
     "@vinxa/shared": "workspace:*",
     "@vinxa/ui": "workspace:*",
     "class-variance-authority": "latest",
@@ -34,7 +39,8 @@
     "server-only": "latest",
     "sonner": "latest",
     "tailwind-merge": "latest",
-    "zod": "^3.0.0"
+    "zod": "^3.0.0",
+    "zustand": "latest"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

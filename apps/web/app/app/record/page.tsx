@@ -1,25 +1,31 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { Badge, Button } from '@vinxa/ui';
+import { getSettings } from '@/lib/repos/settings';
+import { LanguageSchema, type Language } from '@vinxa/shared';
+import { RecordSetup } from '@/components/record/record-setup';
 
+export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Start recording' };
 
-export default function RecordPage() {
+export default async function RecordPage() {
+  const result = await getSettings();
+  const parsed = LanguageSchema.safeParse(result.ok ? result.value?.language : 'en-IN');
+  const language: Language = parsed.success ? parsed.data : 'en-IN';
+
   return (
-    <div className="mx-auto max-w-xl space-y-4 py-16 text-center">
-      <Badge variant="warn">Next build step</Badge>
-      <h1 className="font-display text-3xl font-bold tracking-tight">
-        Recording is coming together
-      </h1>
-      <p className="text-muted">
-        The consent flow, live transcript and stop-to-notes pipeline land in Phase 2. This build
-        captures no audio, so there is nothing to consent to yet.
-      </p>
-      <div className="pt-2">
-        <Button variant="secondary" asChild>
-          <Link href="/app">Back to dashboard</Link>
-        </Button>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <header>
+        <h1 className="font-display text-3xl font-bold tracking-tight">Start a recording</h1>
+        <p className="mt-2 text-muted">
+          Choose what to capture, confirm consent, then start. The REC pill stays visible the whole
+          time.
+        </p>
+      </header>
+
+      <RecordSetup
+        defaultLanguage={language}
+        keyterms={result.ok ? (result.value?.keyterms ?? []) : []}
+        simulatorEnabled={process.env.NEXT_PUBLIC_ENABLE_SIMULATOR === '1'}
+      />
     </div>
   );
 }

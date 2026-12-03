@@ -1,0 +1,9 @@
+Okay, quick sync on the Vinxa beta launch. Arjun, where are we on the landing page?
+The landing page is about eighty percent done. I need the pricing copy from marketing before I can finish it.
+Let's decide the launch date. I'm proposing the fifteenth of January.
+Fifteenth works for me, as long as the security review wraps up by the tenth.
+Agreed, we launch on the fifteenth. Arjun, please finalise the landing page by Friday.
+Sure, I'll finish it by Friday. Can you ask Meera to send the pricing copy today?
+I'll message Meera right after this call. Also, let's push the Azure DevOps integration to the next sprint.
+Fine, we'll plan the Azure DevOps integration for the next sprint.
+Great. Budget for the launch event is fifty thousand rupees. I will confirm with finance tomorrow.
