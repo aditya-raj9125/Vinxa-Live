@@ -1,0 +1,13 @@
+{
+  "extends": "@vinxa/config/tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["chrome", "node"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "build.mjs", "vitest.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

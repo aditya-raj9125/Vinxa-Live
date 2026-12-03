@@ -1,0 +1,31 @@
+{
+  "name": "@vinxa/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node build.mjs --watch",
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.0.0",
+    "@vinxa/capture-core": "workspace:*",
+    "@vinxa/shared": "workspace:*",
+    "preact": "^10.25.0",
+    "zod": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.292",
+    "@types/node": "^24.0.0",
+    "@vinxa/config": "workspace:*",
+    "dotenv": "latest",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.0.0",
+    "jszip": "^3.10.1",
+    "typescript": "^5.0.0",
+    "vitest": "latest"
+  }
+}

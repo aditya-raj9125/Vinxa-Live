@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Vinxa Live",
+  "version": "0.1.0",
+  "minimum_chrome_version": "116",
+  "description": "Bot-free meeting notes: live transcript, speakers, decisions and action items.",
+  "key": "__EXTENSION_PUBLIC_KEY__",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Vinxa Live",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["tabCapture", "offscreen", "activeTab", "scripting", "storage", "notifications"],
+  "host_permissions": [
+    "https://meet.google.com/*",
+    "https://teams.microsoft.com/*",
+    "https://teams.live.com/*",
+    "https://*.zoom.us/*"
+  ],
+  "commands": {
+    "toggle-recording": {
+      "suggested_key": { "default": "Alt+Shift+R", "mac": "Alt+Shift+R" },
+      "description": "Start / stop recording"
+    },
+    "toggle-pause": {
+      "suggested_key": { "default": "Alt+Shift+P", "mac": "Alt+Shift+P" },
+      "description": "Pause / resume"
+    },
+    "mark-moment": {
+      "suggested_key": { "default": "Alt+Shift+M", "mac": "Alt+Shift+M" },
+      "description": "Mark a moment"
+    }
+  },
+  "externally_connectable": {
+    "matches": ["__WEB_ORIGIN__/*", "http://localhost:3000/*"]
+  }
+}

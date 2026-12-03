@@ -101,3 +101,13 @@ Each job: idempotent, ≤ 60 s, status in `jobs` table, retry button in UI, neve
 RLS on every table · Storage policies by `{owner_id}/` prefix · ephemeral STT tokens (TTL ≤ 120 s) · service role only in server routes ·
 zod on every route · rate limit `/api/stt/token` · webhook URLs https-only + private-IP blocklist (SSRF) + HMAC signature ·
 consent record per meeting · deletion receipt · logs never contain transcript/audio/tokens · CSP headers on web app.
+
+## 9. Verified on build day (MV3, 2026-12-04)
+Verified against installed `@types/chrome@0.0.354` (and MV3 spec):
+- `chrome.tabCapture.getMediaStreamId(options: { targetTabId?: number; consumerTabId?: number }, callback: (streamId: string) => void)`: requires `activeTab` granted by a user gesture (popup click or `chrome.commands.onCommand`). Consumed in the offscreen document via `navigator.mediaDevices.getUserMedia({ audio: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: streamId } }, video: false })`.
+- `chrome.offscreen.createDocument({ url, reasons: [Reason.USER_MEDIA, Reason.AUDIO_PLAYBACK], justification })`: single-instance per extension; check `chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })` before creating and on service worker wake.
+- Offscreen documents only have access to `chrome.runtime` messaging (no `chrome.storage` or `chrome.tabs`), so auth tokens are requested from the background service worker via `NEED_TOKEN` / `TOKEN`.
+- Microphone permission prompts cannot be triggered from an offscreen document; on `MIC_DENIED`, the background opens `permissions.html` in a tab to prompt `getUserMedia({ audio: true })`, then closes and resumes.
+- `chrome.runtime.onMessageExternal`: checks `sender.origin` against exact `ALLOWED_WEB_ORIGINS` (no wildcards in `externally_connectable.matches`).
+- `chrome.commands`: `Alt+Shift+R` / `Alt+Shift+P` / `Alt+Shift+M` work when browser has focus; Chrome supports optional "Global" scope at `chrome://extensions/shortcuts`, while Edge may not — documented honestly in Settings.
+- esbuild MV3 bundle: ESM service worker (`background.js`), separate IIFE bundles for `offscreen.js`, `popup.js`, `content-pill.js`, `content-consent.js`, `permissions.js`, and `worklets/pcm16-framer.js` (no `eval`, no remote code, no inline scripts).

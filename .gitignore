@@ -8,6 +8,7 @@ out/
 dist/
 build/
 .turbo/
+apps/extension/*.zip
 
 # tests
 coverage/
