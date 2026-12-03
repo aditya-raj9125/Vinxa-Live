@@ -91,7 +91,7 @@ docs                     PRD, architecture, database, transcription, design, con
 
 ### Prerequisites
 
-- Node.js 20+ (matches `.nvmrc`)
+- Node.js 22+ (matches `.nvmrc`; Supabase JS requires ≥22)
 - pnpm 9 (`corepack enable` if needed)
 - A Supabase project
 
