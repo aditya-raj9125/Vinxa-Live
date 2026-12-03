@@ -1,0 +1,77 @@
+/* Vinxa Live design tokens — docs/06 §2. Dark is the default. */
+
+:root,
+.dark {
+  --bg: #0a0a0b;
+  --surface: #111113;
+  --surface-2: #17171a;
+  --border: #26262b;
+  --text: #f5f3ec;
+  --text-muted: #9a9aa3;
+  --accent: #ffd43b;
+  --accent-ink: #1a1500;
+  --info: #7cb3ff;
+  --rec: #ff4d4f;
+  --success: #3dd68c;
+  --warn: #f5a524;
+  --navy-a: #0b1330;
+  --navy-b: #05060f;
+
+  --speaker-0: #7cb3ff;
+  --speaker-1: #ffd43b;
+  --speaker-2: #3dd68c;
+  --speaker-3: #ff8fa3;
+  --speaker-4: #b197fc;
+  --speaker-5: #ffa94d;
+  --speaker-6: #63e6be;
+  --speaker-7: #74c0fc;
+  --speaker-8: #f783ac;
+  --speaker-9: #a9e34b;
+  --speaker-10: #ffc078;
+  --speaker-11: #99e9f2;
+
+  color-scheme: dark;
+}
+
+.light {
+  --bg: #faf8f3;
+  --surface: #ffffff;
+  --surface-2: #f3f0e8;
+  --border: #e6e1d4;
+  --text: #0c0c0d;
+  --text-muted: #6b6b72;
+  --accent: #ffd43b;
+  --accent-ink: #1a1500;
+  --info: #2a5bd7;
+  --rec: #e5373a;
+  --success: #13a564;
+  --warn: #c77700;
+  --navy-a: #e9eeff;
+  --navy-b: #faf8f3;
+
+  --speaker-0: #2a5bd7;
+  --speaker-1: #b08900;
+  --speaker-2: #128a4e;
+  --speaker-3: #c2255c;
+  --speaker-4: #7048e8;
+  --speaker-5: #c05600;
+  --speaker-6: #0b7285;
+  --speaker-7: #1c7ed6;
+  --speaker-8: #a61e4d;
+  --speaker-9: #5c940d;
+  --speaker-10: #d9480f;
+  --speaker-11: #0c8599;
+
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

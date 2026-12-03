@@ -1,0 +1,8 @@
+{
+  "extends": "@vinxa/config/tsconfig.react.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "src"
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}
