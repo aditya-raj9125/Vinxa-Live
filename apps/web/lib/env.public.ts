@@ -10,6 +10,11 @@ const AppUrlSchema = z
   })
   .transform((value) => value.replace(/\/+$/, ''));
 
+const SupabaseEnvSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.string().trim().url(),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().trim().min(20),
+});
+
 const PublicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().trim().url(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().trim().min(20),
@@ -17,6 +22,19 @@ const PublicEnvSchema = z.object({
   NEXT_PUBLIC_ENABLE_SIMULATOR: z.enum(['0', '1']).default('0'),
   NEXT_PUBLIC_ENABLE_GOOGLE: z.enum(['0', '1']).default('0'),
 });
+
+export type SupabasePublicEnv = z.infer<typeof SupabaseEnvSchema>;
+
+/**
+ * Only the Supabase credentials. Used by clients and middleware so that a
+ * misconfigured app URL cannot take down every route.
+ */
+export function getSupabaseEnv(): SupabasePublicEnv {
+  return parseEnv(SupabaseEnvSchema, {
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  });
+}
 
 export type PublicEnv = z.infer<typeof PublicEnvSchema>;
 

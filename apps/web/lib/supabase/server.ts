@@ -2,12 +2,12 @@ import 'server-only';
 import { createServerClient } from '@supabase/ssr';
 import type { Database } from '@vinxa/shared';
 import { cookies } from 'next/headers';
-import { getPublicEnv } from '@/lib/env.public';
+import { getSupabaseEnv } from '@/lib/env.public';
 
 /** Request-scoped Supabase client using the user's cookies (RLS enforced). */
 export async function createClient(): Promise<ReturnType<typeof createServerClient<Database>>> {
   const cookieStore = await cookies();
-  const env = getPublicEnv();
+  const env = getSupabaseEnv();
 
   return createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,

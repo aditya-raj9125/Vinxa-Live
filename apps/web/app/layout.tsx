@@ -5,6 +5,15 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { fontVariables } from '@/lib/fonts';
 import './globals.css';
 
+function metadataBaseUrl(): URL {
+  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim().split(/\s+/)[0] ?? '';
+  try {
+    return new URL(raw.length > 0 ? raw : 'http://localhost:3000');
+  } catch {
+    return new URL('http://localhost:3000');
+  }
+}
+
 export const metadata: Metadata = {
   title: {
     default: 'Vinxa Live — meetings, minus the note-taking',
@@ -12,7 +21,7 @@ export const metadata: Metadata = {
   },
   description:
     'Vinxa Live listens in your browser — no bot — and hands you decisions and action items before your next call.',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
+  metadataBase: metadataBaseUrl(),
 };
 
 export const viewport: Viewport = {

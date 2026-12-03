@@ -1,7 +1,7 @@
 import 'server-only';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@vinxa/shared';
-import { getPublicEnv } from '@/lib/env.public';
+import { getSupabaseEnv } from '@/lib/env.public';
 import { getServerEnv } from '@/lib/env.server';
 
 /**
@@ -9,7 +9,7 @@ import { getServerEnv } from '@/lib/env.server';
  * verified ownership (e.g. permanent deletion in Phase 4).
  */
 export function createAdminClient(): ReturnType<typeof createSupabaseClient<Database>> {
-  const env = getPublicEnv();
+  const env = getSupabaseEnv();
   const serverEnv = getServerEnv();
 
   return createSupabaseClient<Database>(

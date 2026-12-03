@@ -2,7 +2,7 @@
 
 import { createBrowserClient } from '@supabase/ssr';
 import type { Database } from '@vinxa/shared';
-import { getPublicEnv } from '@/lib/env.public';
+import { getSupabaseEnv } from '@/lib/env.public';
 
 let browserClient: ReturnType<typeof createBrowserClient<Database>> | undefined;
 
@@ -10,7 +10,7 @@ let browserClient: ReturnType<typeof createBrowserClient<Database>> | undefined;
 export function createClient(): ReturnType<typeof createBrowserClient<Database>> {
   if (browserClient) return browserClient;
 
-  const env = getPublicEnv();
+  const env = getSupabaseEnv();
   browserClient = createBrowserClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
