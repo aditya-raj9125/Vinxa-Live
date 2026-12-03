@@ -7,4 +7,5 @@ export * from './time';
 export * from './env';
 export * from './constants';
 export * from './schemas';
+export * from './transcript';
 export type * from './db.types';

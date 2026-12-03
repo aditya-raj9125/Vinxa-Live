@@ -1,0 +1,25 @@
+{
+  "name": "@vinxa/capture-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@vinxa/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@vinxa/config": "workspace:*",
+    "@vitest/coverage-v8": "latest",
+    "eslint": "^9.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "latest"
+  }
+}
