@@ -59,8 +59,31 @@ export function AppHeader({ email }: { email: string }) {
       </div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen}>
-        <div className="px-3 py-6 text-center text-sm text-muted">
-          Full-text search and quick actions arrive with notes in the final build step.
+        <div className="space-y-1 p-1 text-sm">
+          <Link
+            href="/app/search"
+            onClick={() => setPaletteOpen(false)}
+            className="flex items-center justify-between rounded px-3 py-2 text-fg hover:bg-surface2"
+          >
+            <span>Search all meeting transcripts &amp; notes</span>
+            <span className="font-mono text-xs text-muted">/app/search</span>
+          </Link>
+          <Link
+            href="/app/record"
+            onClick={() => setPaletteOpen(false)}
+            className="flex items-center justify-between rounded px-3 py-2 text-fg hover:bg-surface2"
+          >
+            <span>Start new recording</span>
+            <span className="font-mono text-xs text-muted">/app/record</span>
+          </Link>
+          <Link
+            href="/app/settings"
+            onClick={() => setPaletteOpen(false)}
+            className="flex items-center justify-between rounded px-3 py-2 text-fg hover:bg-surface2"
+          >
+            <span>Settings &amp; hotkeys</span>
+            <span className="font-mono text-xs text-muted">/app/settings</span>
+          </Link>
         </div>
       </CommandPalette>
     </header>
