@@ -119,3 +119,87 @@ Never use copyrighted audio. Do not commit large audio (>5 MB) — use `eval/aud
 ## 11. Test matrix (manual, in Phase 2/3 gates)
 Two humans, headphones · two humans, speakers (echo) · crosstalk · background noise · Indian accents · long silence (2 min) · pause/resume · Wi-Fi off 15 s then on ·
 close extension popup mid-call · navigate the meeting tab · mic unplugged · token expiry (set TTL to 20 s in dev) · 60-minute soak (use the simulator at 2× speed if short on time).
+
+## 12. Verified on build day — 2026-12-03
+
+`developers.deepgram.com` and `supabase.com/docs` were unreachable from this environment
+(WebFetch/PowerShell rejected by the harness classifier). Verification therefore uses the
+**installed, version-pinned package types** (`@deepgram/sdk@5.21.0`,
+`@supabase/realtime-js@2.120.0`). URL-based live-doc verification is **NOT VERIFIED** and must be
+re-checked before the demo if these packages are upgraded.
+
+### Deepgram ephemeral token
+
+Source: `@deepgram/sdk@5.21.0`, `api/resources/auth/.../tokens/client/Client.{d.ts,js}`,
+`api/types/GrantV1{Request,Response}.d.ts`, `core/CustomClient.js`.
+
+```
+POST https://api.deepgram.com/v1/auth/grant
+body:  { "ttl_seconds"?: number }        // default 30
+200:   { "access_token": string, "expires_in"?: number }
+scope: API key with Member or higher    // quoted from TokensClient.grant TSDoc
+```
+
+STT WebSocket auth (browsers cannot set headers): `new WebSocket(url, ['bearer', access_token])`.
+The SDK builds `["bearer", token]` from an `Authorization: Bearer …` header
+(`CustomClient.js`: “For Bearer tokens: Sec-WebSocket-Protocol: bearer,TOKEN_GOES_HERE”).
+
+### Streaming listen parameters
+
+Source: `api/resources/listen/resources/v1/client/Client.d.ts` (`V1Client.ConnectArgs`) and
+`api/types/ListenV1*.d.ts`.
+
+| Param | Verified type / value |
+|---|---|
+| `model` | required; `"nova-3"` is a supported literal |
+| `language` | `unknown` (BCP-47); `en-IN` acceptance for nova-3 **not proven by types** |
+| `encoding` | `"linear16"` (also linear32, flac, alaw, mulaw, opus, …) |
+| `sample_rate` | `unknown` (number in practice; required when encoding is set) |
+| `channels` | `unknown` (number in practice) |
+| `interim_results` | boolean |
+| `smart_format` | boolean |
+| `punctuate` | boolean |
+| `endpointing` | string or number (ms) |
+| `utterance_end_ms` | string or number |
+| `vad_events` | boolean |
+| `keyterm` | repeatable plain terms, no weights (SDK TSDoc) |
+| `diarize_model` | streaming supports `latest` (v1) and `v1`; **`v2` validation error**; enables diarization |
+| `diarize` | **deprecated** in favour of `diarize_model` |
+| `filler_words` | not present in `ConnectArgs`; leave unset (default false) |
+
+Client control messages (all `{ "type": "…" }`): `KeepAlive`, `Finalize`, `CloseStream`.
+
+### Message shapes
+
+Source: `api/resources/listen/resources/v1/types/*.d.ts`.
+
+```
+Results {
+  type: "Results"; is_final?: boolean; speech_final?: boolean;
+  channel: { alternatives: [{ transcript: string; confidence: number;
+    words: [{ word; start; end; confidence; speaker?: number }] }] };
+}
+UtteranceEnd { type: "UtteranceEnd"; channel: number[]; last_word_end: number }
+SpeechStarted { type: "SpeechStarted"; channel: number[]; timestamp: number }
+Metadata { type: "Metadata"; request_id: string; duration: number; channels: number; … }
+```
+
+### Supabase Realtime filter
+
+Source: `@supabase/realtime-js@2.120.0` `RealtimePostgresFilterBuilder.d.ts` TSDoc.
+
+```
+channel.on('postgres_changes', {
+  event: 'INSERT', schema: 'public', table: 'transcript_segments',
+  filter: 'meeting_id=eq.<uuid>',
+}, cb)
+```
+
+Filter syntax is `column=operator.value`; multiple conditions are comma-separated AND. The
+builder `postgresChangesFilter().eq('meeting_id', id)` serialises to the same string.
+
+### Remaining NOT VERIFIED
+
+- Member-scoped key smoke test: `.env.local` currently holds a placeholder/insufficient key.
+- `en-IN` support on Nova-3 (needs a real key + a short stream, or the live models page).
+
