@@ -8,7 +8,7 @@ import {
   LIMITS,
   type Language,
 } from '@vinxa/shared';
-import { Button, Input, Label, Switch, ThemeToggle } from '@vinxa/ui';
+import { Button, Input, Keycap, Label, Switch, ThemeToggle } from '@vinxa/ui';
 import { updateSettingsAction } from '@/lib/actions/settings';
 
 export interface SettingsFormProps {
@@ -152,6 +152,42 @@ export function SettingsForm({ initial }: SettingsFormProps) {
             aria-label="Enable quick start"
           />
         </div>
+      </section>
+
+      <section className="rounded-lg border border-line bg-surface p-5">
+        <h2 className="font-display text-lg font-bold">Extension hotkeys</h2>
+        <p className="mt-1 text-sm text-muted">
+          Shortcuts work whenever Chrome or Edge has focus. In Chrome, you can optionally set a
+          binding to Global at <code className="font-mono text-fg">chrome://extensions/shortcuts</code>
+          . Edge&apos;s shortcuts page (<code className="font-mono text-fg">edge://extensions/shortcuts</code>)
+          may not offer OS-wide global scope.
+        </p>
+        <ul className="mt-3 space-y-2 text-sm">
+          <li className="flex items-center justify-between gap-2">
+            <span className="text-muted">Start / stop recording</span>
+            <span className="flex items-center gap-1">
+              <Keycap>Alt</Keycap>
+              <Keycap>Shift</Keycap>
+              <Keycap>R</Keycap>
+            </span>
+          </li>
+          <li className="flex items-center justify-between gap-2">
+            <span className="text-muted">Pause / resume</span>
+            <span className="flex items-center gap-1">
+              <Keycap>Alt</Keycap>
+              <Keycap>Shift</Keycap>
+              <Keycap>P</Keycap>
+            </span>
+          </li>
+          <li className="flex items-center justify-between gap-2">
+            <span className="text-muted">Mark a moment</span>
+            <span className="flex items-center gap-1">
+              <Keycap>Alt</Keycap>
+              <Keycap>Shift</Keycap>
+              <Keycap>M</Keycap>
+            </span>
+          </li>
+        </ul>
       </section>
 
       <section className="flex items-center justify-between gap-4 rounded-lg border border-line bg-surface p-5">

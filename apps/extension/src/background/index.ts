@@ -1,26 +1,37 @@
 import { createLogger } from '@vinxa/shared';
 import { createExternalMessageHandler, signOut } from './auth';
+import { applyBadge } from './badge';
+import { handleCommand, injectPillIfSupported } from './commands';
 import {
   handleCapturedTabEnded,
   handleOffscreenBroadcast,
   handleUiCommand,
 } from './recorder';
-import { rehydrateStateOnWake } from './state';
+import { loadSessionState, rehydrateStateOnWake } from './state';
 import { OffToBgSchema, UiToBgSchema, safeHandler } from '../shared/messages';
 
 const log = createLogger('ext:bg');
 
-void rehydrateStateOnWake();
+async function syncBadgeFromState(): Promise<void> {
+  const state = await loadSessionState();
+  await applyBadge(state.recorder, state.lastError !== null).catch(() => {});
+}
+
+void rehydrateStateOnWake().then(() => syncBadgeFromState());
 
 chrome.runtime.onInstalled.addListener(() => {
-  void rehydrateStateOnWake();
+  void rehydrateStateOnWake().then(() => syncBadgeFromState());
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  void rehydrateStateOnWake();
+  void rehydrateStateOnWake().then(() => syncBadgeFromState());
 });
 
 chrome.runtime.onMessageExternal.addListener(createExternalMessageHandler());
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  void handleCommand(command, tab);
+});
 
 const uiHandler = safeHandler(UiToBgSchema, async (msg, sender) => {
   if (msg.t === 'SIGN_OUT') {
@@ -32,13 +43,18 @@ const uiHandler = safeHandler(UiToBgSchema, async (msg, sender) => {
     const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     targetTab = active;
   }
-  return await handleUiCommand(msg, targetTab);
+  const result = await handleUiCommand(msg, targetTab);
+  if (msg.t === 'START') {
+    await injectPillIfSupported(targetTab?.id ?? null, targetTab?.url);
+  }
+  await syncBadgeFromState();
+  return result;
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const offParsed = OffToBgSchema.safeParse(message);
   if (offParsed.success) {
-    handleOffscreenBroadcast(offParsed.data)
+    handleOffscreenBroadcast(offParsed.data, syncBadgeFromState)
       .then(() => sendResponse({ ok: true }))
       .catch((err: unknown) => {
         log.warn('offscreen broadcast handling failed', {
