@@ -1,13 +1,17 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button, Input, Label } from '@vinxa/ui';
 import { AppError, toAppError } from '@vinxa/shared';
 import { createClient } from '@/lib/supabase/browser';
 import { getPublicEnv } from '@/lib/env.public';
 
 export function LoginForm({ next }: { next: string }) {
+  const router = useRouter();
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,25 +25,51 @@ export function LoginForm({ next }: { next: string }) {
     setMessage(null);
 
     try {
-      const env = getPublicEnv();
       const supabase = createClient();
-      const redirectTo = `${env.NEXT_PUBLIC_APP_URL}/auth/callback?next=${encodeURIComponent(next)}`;
 
-      const { error: authError } = await supabase.auth.signInWithOtp({
-        email,
-        options: { emailRedirectTo: redirectTo },
-      });
-
-      if (authError) {
-        if (authError.status === 429 || authError.code === 'over_email_send_rate_limit') {
-          throw new AppError('RATE_LIMITED', authError.message, {
+      if (mode === 'signin') {
+        const { error: authError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (authError) {
+          throw new AppError('UNAUTHENTICATED', authError.message, {
             userMessage:
-              'Too many sign-in emails were requested. Wait a few minutes, or sign in from the Supabase dashboard.',
+              authError.message === 'Invalid login credentials'
+                ? 'Invalid email or password.'
+                : authError.message,
           });
         }
-        throw new AppError('INTERNAL', authError.message);
+        router.push(next);
+        router.refresh();
+        return;
       }
-      setMessage('Check your inbox for a sign-in link. It can take a minute to arrive.');
+
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+      });
+      if (signUpError) {
+        if (signUpError.status === 429 || signUpError.code === 'over_email_send_rate_limit') {
+          throw new AppError('RATE_LIMITED', signUpError.message, {
+            userMessage: 'Too many sign-up attempts. Wait a few minutes and try again.',
+          });
+        }
+        throw new AppError('VALIDATION', signUpError.message, {
+          userMessage: signUpError.message,
+        });
+      }
+
+      if (data.session) {
+        router.push(next);
+        router.refresh();
+        return;
+      }
+
+      setMessage(
+        'Account created. You can sign in now (if email confirmation is enabled in Supabase, confirm your email first).',
+      );
+      setMode('signin');
     } catch (caught) {
       setError(toAppError(caught).userMessage);
     } finally {
@@ -61,12 +91,6 @@ export function LoginForm({ next }: { next: string }) {
         options: { redirectTo },
       });
       if (authError) {
-        if (authError.status === 429 || authError.code === 'over_email_send_rate_limit') {
-          throw new AppError('RATE_LIMITED', authError.message, {
-            userMessage:
-              'Too many sign-in attempts. Wait a few minutes and try again, or use the email option.',
-          });
-        }
         throw new AppError('INTERNAL', authError.message);
       }
     } catch (caught) {
@@ -77,6 +101,35 @@ export function LoginForm({ next }: { next: string }) {
 
   return (
     <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
+      <div className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-surface2 p-1">
+        <button
+          type="button"
+          onClick={() => {
+            setMode('signin');
+            setError(null);
+            setMessage(null);
+          }}
+          className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
+            mode === 'signin' ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg'
+          }`}
+        >
+          Sign in
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMode('signup');
+            setError(null);
+            setMessage(null);
+          }}
+          className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
+            mode === 'signup' ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg'
+          }`}
+        >
+          Create account
+        </button>
+      </div>
+
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input
@@ -92,8 +145,23 @@ export function LoginForm({ next }: { next: string }) {
         />
       </div>
 
+      <div className="space-y-2">
+        <Label htmlFor="password">Password</Label>
+        <Input
+          id="password"
+          type="password"
+          required
+          minLength={6}
+          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+          placeholder="At least 6 characters"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          disabled={pending}
+        />
+      </div>
+
       <Button type="submit" className="w-full" loading={pending}>
-        Continue with email
+        {mode === 'signin' ? 'Sign in' : 'Create account'}
       </Button>
 
       <div aria-live="polite" className="min-h-5">

@@ -29,12 +29,12 @@ export default async function LoginPage({
         <GlassCard className="mt-8 p-6 sm:p-8">
           <h1 className="font-display text-2xl font-bold tracking-tight">Sign in to Vinxa</h1>
           <p className="mt-2 text-sm text-muted">
-            We will email you a magic link. No password to remember.
+            Sign in with your email and password, or create a new account.
           </p>
 
           {params.error === 'auth' ? (
             <p role="alert" className="mt-4 rounded border border-rec bg-surface2 px-3 py-2 text-sm text-rec">
-              That sign-in link expired or was already used. Request a new one below.
+              Authentication failed. Please sign in with your email and password below.
             </p>
           ) : null}
 
@@ -42,8 +42,8 @@ export default async function LoginPage({
         </GlassCard>
 
         <p className="mt-6 text-center text-xs text-muted">
-          Email OTP is rate-limited on the free tier. Ask the demo owner for a test account if you
-          hit a limit.
+          Tip: for instant sign-up without email confirmation, disable &ldquo;Confirm email&rdquo;
+          under Supabase Auth → Providers → Email.
         </p>
       </div>
     </main>
