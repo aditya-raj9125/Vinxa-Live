@@ -1,65 +1,93 @@
 import Link from 'next/link';
-import { Button, Keycap, SpeakerChip, Badge } from '@vinxa/ui';
-import { LiveTranscriptMock } from './live-transcript-mock';
+import { CheckCircle2, Mic, ShieldCheck, Sparkles } from 'lucide-react';
+import { Badge, Button } from '@vinxa/ui';
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden border-b border-line">
+    <section className="relative overflow-hidden px-4 pb-20 pt-14 sm:px-6 sm:pt-20">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--navy-a),var(--navy-b)_65%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(20,184,166,0.14),transparent_60%)]"
       />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 surface-grid opacity-20" />
 
-      <div className="relative mx-auto w-full max-w-6xl px-4 pb-16 pt-20 sm:px-6 sm:pb-24 sm:pt-28">
-        <div className="mx-auto max-w-3xl text-center">
-          <Badge variant="accent" className="mb-6">
-            Bot-free meeting notes
+      <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
+        <div className="space-y-6">
+          <Badge className="border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300">
+            Bot-free · Chrome &amp; Edge MV3 · Nova-3
           </Badge>
 
-          <h1 className="text-balance font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
-            Meetings,{' '}
-            <span className="font-serif font-normal italic text-accent">minus the note-taking.</span>
+          <h1 className="font-display text-4xl font-bold tracking-tight text-fg sm:text-6xl">
+            Meeting Stack for{' '}
+            <span className="text-teal-600 dark:text-teal-400">Real Calls</span>
           </h1>
 
-          <p className="mx-auto mt-6 max-w-2xl text-balance text-base text-muted sm:text-lg">
-            Vinxa Live listens in your browser — no bot — and hands you decisions and action items
-            before your next call.
+          <p className="max-w-xl text-base leading-7 text-muted sm:text-lg">
+            End-to-end live transcription and grounded AI notes for Google Meet, Teams, and
+            Zoom-web. Separate mic &amp; tab audio, instant speaker labels, and zero bots in the
+            room.
           </p>
 
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Button size="lg" asChild>
-              <Link href="/extension">Add to Chrome / Edge</Link>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Button size="lg" className="rounded-full bg-neutral-950 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200" asChild>
+              <Link href="/app">Open Dashboard</Link>
             </Button>
-            <Button size="lg" variant="secondary" asChild>
-              <Link href="/login?next=/app">Open dashboard</Link>
+            <Button
+              size="lg"
+              className="rounded-full bg-teal-600 text-white hover:bg-teal-700"
+              asChild
+            >
+              <Link href="/extension">Get Extension</Link>
             </Button>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-2 text-sm text-muted">
-            <span>then press</span>
-            <Keycap>Alt</Keycap>
-            <Keycap>Shift</Keycap>
-            <Keycap>R</Keycap>
-            <span>in a Meet, Teams or Zoom web tab</span>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-muted">
+            <span>Google Meet</span>
+            <span>Microsoft Teams</span>
+            <span>Zoom Web</span>
+            <span>Hinglish &amp; en-IN</span>
           </div>
         </div>
 
-        <div className="mx-auto mt-14 max-w-4xl">
-          <LiveTranscriptMock />
-        </div>
+        <div className="rounded-2xl border border-line bg-surface/90 p-5 shadow-soft backdrop-blur">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between rounded-xl border border-line bg-surface2 px-4 py-3">
+              <div className="flex items-center gap-2.5 text-sm font-medium text-fg">
+                <Mic className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                <span>Mic (&ldquo;You&rdquo;) + Tab Audio</span>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-red-500">
+                ● REC 04:12
+              </span>
+            </div>
 
-        <div className="pointer-events-none absolute left-8 top-24 hidden xl:block" aria-hidden="true">
-          <div className="animate-float-chip rounded-pill border border-line bg-surface px-3 py-1.5 text-xs text-fg shadow-soft">
-            <SpeakerChip name="Speaker 2" colorIndex={4} className="border-0 bg-transparent px-0" />
-            <span className="ml-1 font-mono text-muted">00:41</span>
+            <div className="flex items-center justify-center gap-3 text-xs text-muted">
+              <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1">
+                <ShieldCheck className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                Consent Logged
+              </span>
+              <span>→</span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1 font-mono">
+                Nova-3 · ≤ 2s
+              </span>
+            </div>
+
+            <div className="space-y-2.5 rounded-xl border border-teal-500/30 bg-teal-500/5 p-4">
+              <div className="flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-teal-700 dark:text-teal-300">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Grounded Notes Ready
+                </span>
+                <span className="font-mono text-muted">Cited [01:14]</span>
+              </div>
+              <p className="text-sm font-medium text-fg">
+                Decision: Launch Vinxa beta on 15 January.
+              </p>
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <CheckCircle2 className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                <span>Action: Arjun — Finalise landing page by Friday</span>
+              </div>
+            </div>
           </div>
-        </div>
-        <div
-          className="pointer-events-none absolute right-12 top-48 hidden animate-float-chip rounded-pill border border-line bg-surface px-3 py-1.5 text-xs text-accent shadow-soft xl:block"
-          aria-hidden="true"
-        >
-          Decision · launch 15 Jan
         </div>
       </div>
     </section>

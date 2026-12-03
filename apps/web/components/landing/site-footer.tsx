@@ -1,30 +1,89 @@
 import Link from 'next/link';
-import { Logo } from '@vinxa/ui';
+
+const FOOTER_COLUMNS = [
+  {
+    heading: 'Product',
+    links: [
+      { label: 'Web Recorder', href: '/app/record' },
+      { label: 'Chrome & Edge Extension', href: '/extension' },
+      { label: 'Search Notes', href: '/app/search' },
+    ],
+  },
+  {
+    heading: 'Resources',
+    links: [
+      { label: 'Dashboard', href: '/app' },
+      { label: 'Connect Extension', href: '/extension/connect' },
+      { label: 'Settings & Hotkeys', href: '/app/settings' },
+    ],
+  },
+  {
+    heading: 'Legal / Security',
+    links: [
+      { label: 'Privacy & Consent', href: '/privacy' },
+      { label: 'Permanent Deletion', href: '/privacy#deletion' },
+    ],
+  },
+  {
+    heading: 'Workflows',
+    links: [
+      { label: 'Google Meet', href: '/#how-it-works' },
+      { label: 'Microsoft Teams', href: '/#how-it-works' },
+      { label: 'Zoom Web', href: '/#how-it-works' },
+    ],
+  },
+];
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line bg-surface">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between">
-        <div>
-          <Logo />
-          <p className="mt-2 max-w-sm text-sm text-muted">
-            Bot-free meeting notes for people who have another call in two minutes.
-          </p>
+    <footer className="px-4 pb-8 pt-12 sm:px-6">
+      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-teal-500/10 p-8 shadow-sm sm:p-12">
+        <div className="relative z-10 grid gap-10 lg:grid-cols-[1.2fr_2fr]">
+          <div className="space-y-4">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl">
+              When Calls End,
+              <br />
+              <span className="text-teal-600 dark:text-teal-400">Vinxa Delivers!</span>
+            </h2>
+            <div>
+              <Link
+                href="/app"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg"
+              >
+                Try Now →
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+            {FOOTER_COLUMNS.map((col) => (
+              <div key={col.heading} className="space-y-3">
+                <h3 className="text-xs font-semibold text-fg">{col.heading}</h3>
+                <ul className="space-y-2 text-xs text-muted">
+                  {col.links.map((link) => (
+                    <li key={link.label}>
+                      <Link href={link.href} className="transition-colors hover:text-fg">
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
 
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
-          <Link href="/privacy" className="hover:text-fg">
-            Privacy
-          </Link>
-          <Link href="/extension" className="hover:text-fg">
-            Install
-          </Link>
-          <Link href="/app" className="hover:text-fg">
-            Dashboard
-          </Link>
-          <span>Track 01 · Escape Velocity 2.0</span>
-        </nav>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none mt-10 select-none font-display text-6xl font-extrabold tracking-tighter text-fg/[0.04] sm:text-8xl"
+        >
+          Vinxa Live
+        </div>
       </div>
+
+      <p className="mt-6 text-center text-xs text-muted">
+        Copyright © 2026 Vinxa Live. Bot-free AI meeting notetaker.
+      </p>
     </footer>
   );
 }
