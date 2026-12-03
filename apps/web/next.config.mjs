@@ -4,12 +4,13 @@ const isDev = process.env.NODE_ENV !== 'production';
 
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
-  `connect-src 'self' ${supabaseUrl} https://*.supabase.co wss://*.supabase.co https://api.deepgram.com wss://api.deepgram.com https://generativelanguage.googleapis.com https://api.groq.com`,
-  "img-src 'self' data: blob:",
+  `script-src 'self' 'unsafe-inline' https://vercel.live${isDev ? " 'unsafe-eval'" : ''}`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://vercel.live",
+  "font-src 'self' https://fonts.gstatic.com https://vercel.live data:",
+  `connect-src 'self' ${supabaseUrl} https://*.supabase.co wss://*.supabase.co https://api.deepgram.com wss://api.deepgram.com https://generativelanguage.googleapis.com https://api.groq.com https://vercel.live wss://ws.vercel.live`,
+  "img-src 'self' data: blob: https://vercel.live",
   "media-src 'self' blob:",
+  "frame-src https://vercel.live",
   "object-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",

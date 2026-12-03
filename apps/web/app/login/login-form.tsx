@@ -30,7 +30,15 @@ export function LoginForm({ next }: { next: string }) {
         options: { emailRedirectTo: redirectTo },
       });
 
-      if (authError) throw new AppError('INTERNAL', authError.message);
+      if (authError) {
+        if (authError.status === 429 || authError.code === 'over_email_send_rate_limit') {
+          throw new AppError('RATE_LIMITED', authError.message, {
+            userMessage:
+              'Too many sign-in emails were requested. Wait a few minutes, or sign in from the Supabase dashboard.',
+          });
+        }
+        throw new AppError('INTERNAL', authError.message);
+      }
       setMessage('Check your inbox for a sign-in link. It can take a minute to arrive.');
     } catch (caught) {
       setError(toAppError(caught).userMessage);
@@ -52,7 +60,15 @@ export function LoginForm({ next }: { next: string }) {
         provider: 'google',
         options: { redirectTo },
       });
-      if (authError) throw new AppError('INTERNAL', authError.message);
+      if (authError) {
+        if (authError.status === 429 || authError.code === 'over_email_send_rate_limit') {
+          throw new AppError('RATE_LIMITED', authError.message, {
+            userMessage:
+              'Too many sign-in attempts. Wait a few minutes and try again, or use the email option.',
+          });
+        }
+        throw new AppError('INTERNAL', authError.message);
+      }
     } catch (caught) {
       setError(toAppError(caught).userMessage);
       setPending(false);
