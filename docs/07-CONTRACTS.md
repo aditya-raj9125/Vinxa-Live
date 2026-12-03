@@ -77,7 +77,7 @@ type OffToBg = { t:'STATE'; state: RecorderState } | { t:'LEVELS'; mic:number; t
 interface RecorderState { phase:'idle'|'starting'|'recording'|'paused'|'stopping'|'stopped'|'error'; meetingId?:string; elapsedMs:number;
   stt:Record<'mic'|'tab', SttStatus>; unsynced:number; startedAtWall?:number }
 // web page → background (externally_connectable)
-type WebToExt = { t:'PING' } | { t:'VINXA_AUTH', session:{ access_token:string; refresh_token:string; expires_at:number; user:{id:string;email?:string} } } | { t:'OPEN_POPUP_HINT' };
+type WebToExt = { t:'PING' } | { t:'VINXA_AUTH', session:{ access_token:string; refresh_token:string; expires_at:number; user:{id:string;email?:string} } } | { t:'OPEN_POPUP_HINT' } | { t:'STOP' } | { t:'PAUSE' } | { t:'RESUME' };
 ```
 Rules: every handler validates with zod, returns `{ok:true,...}|{ok:false,error:SerializedError}`; unknown messages are ignored + logged; `onMessageExternal` checks `sender.origin ∈ ALLOWED_WEB_ORIGINS`.
 Background persists the last `RecorderState` in `chrome.storage.session` and re-syncs from the offscreen doc on wake (`PING`).

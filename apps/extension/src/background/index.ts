@@ -6,6 +6,9 @@ import {
   handleCapturedTabEnded,
   handleOffscreenBroadcast,
   handleUiCommand,
+  pauseRecording,
+  resumeRecording,
+  stopRecording,
 } from './recorder';
 import { loadSessionState, rehydrateStateOnWake } from './state';
 import { OffToBgSchema, UiToBgSchema, safeHandler } from '../shared/messages';
@@ -27,7 +30,13 @@ chrome.runtime.onStartup.addListener(() => {
   void rehydrateStateOnWake().then(() => syncBadgeFromState());
 });
 
-chrome.runtime.onMessageExternal.addListener(createExternalMessageHandler());
+chrome.runtime.onMessageExternal.addListener(
+  createExternalMessageHandler(undefined, '0.1.0', async (cmd) => {
+    if (cmd === 'STOP') await stopRecording();
+    else if (cmd === 'PAUSE') await pauseRecording();
+    else await resumeRecording();
+  }),
+);
 
 chrome.commands.onCommand.addListener((command, tab) => {
   void handleCommand(command, tab);

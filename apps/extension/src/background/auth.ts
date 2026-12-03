@@ -139,6 +139,7 @@ export function resetInFlightRefreshForTest(): void {
 export function createExternalMessageHandler(
   allowedOrigins: Set<string> = getAllowedWebOrigins(),
   version = '0.1.0',
+  onControl?: (cmd: 'STOP' | 'PAUSE' | 'RESUME') => Promise<void>,
 ) {
   return (
     message: unknown,
@@ -183,6 +184,22 @@ export function createExternalMessageHandler(
         .then(() => {
           sendResponse({ ok: true });
         })
+        .catch((err: unknown) => {
+          sendResponse({ ok: false, error: serializeError(toAppError(err, 'INTERNAL')) });
+        });
+      return true;
+    }
+
+    if (msg.t === 'STOP' || msg.t === 'PAUSE' || msg.t === 'RESUME') {
+      if (!onControl) {
+        sendResponse({
+          ok: false,
+          error: serializeError(new AppError('INTERNAL', 'Control handler unavailable')),
+        });
+        return false;
+      }
+      onControl(msg.t)
+        .then(() => sendResponse({ ok: true }))
         .catch((err: unknown) => {
           sendResponse({ ok: false, error: serializeError(toAppError(err, 'INTERNAL')) });
         });

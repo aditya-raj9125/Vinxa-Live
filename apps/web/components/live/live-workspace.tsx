@@ -13,7 +13,9 @@ import {
   resumeRecording,
   stopRecording,
 } from '@/lib/recording/recording-controller';
+import { Button } from '@vinxa/ui';
 import { renameSpeakerAction } from '@/lib/actions/speakers';
+import { pingExtension, sendExternalMessage } from '@/lib/extension/bridge';
 import { createClient } from '@/lib/supabase/browser';
 import { LiveTopbar } from './live-topbar';
 import { TranscriptStream } from './transcript-stream';
@@ -121,7 +123,33 @@ export function LiveWorkspace({ meeting, initialSegments, initialSpeakers }: Liv
         <ProcessingStepper phase={phase} meetingId={meeting.id} />
       ) : null}
 
-      {!active ? (
+      {!active && meeting.capture_surface === 'extension' && meeting.status === 'recording' ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-accent bg-surface2 px-3 py-2 text-sm">
+          <span className="font-medium text-fg">
+            Recording in extension — transcript updates live below.
+          </span>
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={() => {
+              void pingExtension().then(async (ext) => {
+                if (!ext) {
+                  toast.error('Extension not detected in this browser.');
+                  return;
+                }
+                const res = await sendExternalMessage(ext.extensionId, { t: 'STOP' });
+                if (!res.ok) {
+                  toast.error(res.error?.message ?? 'Could not stop extension recording.');
+                  return;
+                }
+                toast.success('Stop requested in extension.');
+              });
+            }}
+          >
+            Stop extension recording
+          </Button>
+        </div>
+      ) : !active ? (
         <p className="rounded border border-line bg-surface2 px-3 py-2 text-sm text-muted">
           This recording session is not active in this tab. The transcript below still updates live;
           reloading the tab ends the capture.

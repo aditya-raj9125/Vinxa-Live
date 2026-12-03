@@ -108,6 +108,9 @@ export const WebToExtSchema = z.discriminatedUnion('t', [
     }),
   }),
   z.object({ t: z.literal('OPEN_POPUP_HINT') }),
+  z.object({ t: z.literal('STOP') }),
+  z.object({ t: z.literal('PAUSE') }),
+  z.object({ t: z.literal('RESUME') }),
 ]);
 
 export type WebToExt = z.infer<typeof WebToExtSchema>;

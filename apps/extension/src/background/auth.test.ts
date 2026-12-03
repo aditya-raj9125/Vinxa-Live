@@ -98,4 +98,15 @@ describe('background auth', () => {
     expect(t1).toBe('new-access-token-123456');
     expect(t2).toBe('new-access-token-123456');
   });
+
+  it('forwards external STOP command when onControl is provided', async () => {
+    const onControl = vi.fn(() => Promise.resolve());
+    const handler = createExternalMessageHandler(new Set(['http://localhost:3000']), '0.1.0', onControl);
+    const sendResponse = vi.fn();
+    const isAsync = handler({ t: 'STOP' }, { origin: 'http://localhost:3000' }, sendResponse);
+    expect(isAsync).toBe(true);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(onControl).toHaveBeenCalledWith('STOP');
+    expect(sendResponse).toHaveBeenCalledWith({ ok: true });
+  });
 });
