@@ -11,14 +11,13 @@ export default function ExtensionPage() {
     <>
       <SiteNav />
       <main id="main" className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
-        <Badge variant="warn">Ships with the Phase 3 build</Badge>
+        <Badge variant="accent">MV3 Extension · v0.1.0</Badge>
         <h1 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">
           Add Vinxa Live to Chrome or Edge
         </h1>
         <p className="mt-3 text-muted">
-          The extension is being built next. Until then, the dashboard recorder will handle
-          microphone and shared-tab capture. These are the exact install steps that will work for
-          the demo build.
+          Load the unpacked MV3 extension to capture Meet, Teams, and Zoom-web calls directly from
+          your browser tab without a bot joining the room.
         </p>
 
         <Card className="mt-8">
@@ -51,11 +50,14 @@ export default function ExtensionPage() {
           <Keycap>R</Keycap>
         </div>
 
-        <div className="mt-10 flex gap-3">
+        <div className="mt-10 flex flex-wrap gap-3">
           <Button asChild>
-            <Link href="/app">Open the dashboard</Link>
+            <Link href="/extension/connect">Connect extension</Link>
           </Button>
           <Button variant="secondary" asChild>
+            <Link href="/app">Open the dashboard</Link>
+          </Button>
+          <Button variant="ghost" asChild>
             <Link href="/">Back home</Link>
           </Button>
         </div>

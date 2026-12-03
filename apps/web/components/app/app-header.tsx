@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { CommandPalette, Keycap, Logo, RecPill, ThemeToggle } from '@vinxa/ui';
 import { useRecorderStore } from '@/lib/stores/useRecorderStore';
 import { AvatarMenu } from './avatar-menu';
+import { ExtensionStatusChip } from './extension-status-chip';
 
 export function AppHeader({ email }: { email: string }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -50,7 +51,8 @@ export function AppHeader({ email }: { email: string }) {
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
+          <ExtensionStatusChip />
           <ThemeToggle />
           <AvatarMenu email={email} />
         </div>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Keycap } from '@vinxa/ui';
+import { ExtensionStatusChip } from '@/components/app/extension-status-chip';
 
 export const metadata: Metadata = { title: 'Getting started' };
 
@@ -50,7 +51,10 @@ export default function WelcomePage() {
           <li key={card.step}>
             <Card className="h-full">
               <CardHeader>
-                <span className="font-mono text-xs text-muted">{card.step}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs text-muted">{card.step}</span>
+                  {card.step === '01' ? <ExtensionStatusChip variant="welcome" /> : null}
+                </div>
                 <CardTitle className="text-base">{card.title}</CardTitle>
               </CardHeader>
               <CardContent className="flex h-full flex-col justify-between gap-4">
