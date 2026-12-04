@@ -193,6 +193,56 @@ export class GroqProvider implements LlmProvider {
   }
 }
 
+export class CloudflareProvider implements LlmProvider {
+  public readonly modelId: string;
+
+  public constructor(
+    private readonly accountId: string,
+    private readonly apiToken: string,
+    modelId = '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    private readonly fetchImpl: typeof fetch = fetch,
+  ) {
+    this.modelId = modelId;
+  }
+
+  public async generateJson<T>(opts: GenerateJsonOptions<T>): Promise<T> {
+    return callRawAndValidate(async (userPrompt) => {
+      const res = await fetchWithRetry(
+        `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(this.accountId)}/ai/v1/chat/completions`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.apiToken}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: this.modelId,
+            temperature: 0.2,
+            max_tokens: opts.maxOutputTokens,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: opts.system },
+              { role: 'user', content: userPrompt },
+            ],
+          }),
+        },
+        this.fetchImpl,
+      );
+      if (!res.ok) {
+        throw new AppError('LLM_FAILED', `Cloudflare AI failed (${res.status})`, {
+          retryable: res.status === 429 || res.status >= 500,
+        });
+      }
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const text = data.choices?.[0]?.message?.content;
+      if (!text) throw new AppError('LLM_INVALID_OUTPUT', 'Empty Cloudflare AI response');
+      return text;
+    }, opts);
+  }
+}
+
 export class FallbackLlmProvider implements LlmProvider {
   public readonly modelId: string;
 

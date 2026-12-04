@@ -3,6 +3,7 @@ import {
   AppError,
   CHUNK_ANALYSIS_JSON_SCHEMA,
   ChunkAnalysisSchema,
+  CloudflareProvider,
   FallbackLlmProvider,
   GeminiProvider,
   GroqProvider,
@@ -28,20 +29,37 @@ import { runWithConcurrency } from '@/lib/refine/refine-meeting';
 
 export function createConfiguredLlm(): LlmProvider {
   const env = getServerEnv();
-  const geminiKey = env.GEMINI_API_KEY;
-  const groqKey = env.GROQ_API_KEY;
+  const providers: LlmProvider[] = [];
 
-  const gemini = geminiKey
-    ? new GeminiProvider(geminiKey, env.GEMINI_MODEL ?? 'gemini-2.5-flash')
-    : null;
-  const groq = groqKey
-    ? new GroqProvider(groqKey, env.GROQ_MODEL ?? 'openai/gpt-oss-120b')
-    : null;
+  if (env.GEMINI_API_KEY) {
+    const primaryModel = env.GEMINI_MODEL ?? 'gemini-2.5-flash';
+    providers.push(new GeminiProvider(env.GEMINI_API_KEY, primaryModel));
+    if (primaryModel !== 'gemini-flash-latest') {
+      providers.push(new GeminiProvider(env.GEMINI_API_KEY, 'gemini-flash-latest'));
+    }
+  }
+  if (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN) {
+    providers.push(
+      new CloudflareProvider(
+        env.CLOUDFLARE_ACCOUNT_ID,
+        env.CLOUDFLARE_API_TOKEN,
+        env.CLOUDFLARE_MODEL ?? '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      ),
+    );
+  }
+  if (env.GROQ_API_KEY) {
+    providers.push(new GroqProvider(env.GROQ_API_KEY, env.GROQ_MODEL ?? 'openai/gpt-oss-120b'));
+  }
 
-  if (gemini && groq) return new FallbackLlmProvider(gemini, groq);
-  if (gemini) return gemini;
-  if (groq) return groq;
-  throw new AppError('LLM_FAILED', 'No LLM provider API key configured (GEMINI_API_KEY or GROQ_API_KEY)');
+  const first = providers[0];
+  if (!first) {
+    throw new AppError('LLM_FAILED', 'No LLM provider API key configured');
+  }
+
+  return providers.slice(1).reduce<LlmProvider>(
+    (acc, next) => new FallbackLlmProvider(acc, next),
+    first,
+  );
 }
 
 export function buildInitialTiptapDoc(notes: GroundedNotes): Json {
