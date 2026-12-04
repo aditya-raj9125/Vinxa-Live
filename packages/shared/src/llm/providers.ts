@@ -199,7 +199,7 @@ export class CloudflareProvider implements LlmProvider {
   public constructor(
     private readonly accountId: string,
     private readonly apiToken: string,
-    modelId = '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    modelId = '@cf/meta/llama-3.1-8b-instruct-fast',
     private readonly fetchImpl: typeof fetch = fetch,
   ) {
     this.modelId = modelId;

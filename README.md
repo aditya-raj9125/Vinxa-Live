@@ -70,7 +70,7 @@ tab (remote speakers, diarised). A sample-counter clock keeps audio and transcri
 | Backend | Supabase (Postgres, Auth, Storage, Realtime) |
 | Validation | zod at every boundary |
 | Tests | Vitest |
-| STT / LLM | Deepgram Nova-3 · Gemini (Groq fallback) — phases 2/4 |
+| STT / LLM | Deepgram Nova-3 · Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`) |
 | Hosting | Vercel (free tier) |
 
 ## Repository layout

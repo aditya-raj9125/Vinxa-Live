@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NOTES_JSON_SCHEMA, NotesSchema } from '../schemas/notes';
-import { FallbackLlmProvider, GeminiProvider, GroqProvider } from './providers';
+import { CloudflareProvider, FallbackLlmProvider, GeminiProvider, GroqProvider } from './providers';
 import {
   chunkTranscriptLines,
   formatTranscriptForLlm,
@@ -110,6 +110,32 @@ describe('LLM providers', () => {
       maxOutputTokens: 2048,
     });
     expect(out.actionItems[0]?.ownerName).toBe('Arjun');
+  });
+
+  it('calls Cloudflare Workers AI with Bearer token and validates JSON output', async () => {
+    const cfFetch = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: JSON.stringify(VALID_NOTES) } }] }),
+          { status: 200 },
+        ),
+      ),
+    );
+    const cf = new CloudflareProvider(
+      'acc-1234567890',
+      'token-1234567890',
+      '@cf/meta/llama-3.1-8b-instruct-fast',
+      cfFetch,
+    );
+    const out = await cf.generateJson({
+      system: 'sys',
+      user: 'usr',
+      schema: NotesSchema,
+      jsonSchema: NOTES_JSON_SCHEMA,
+      maxOutputTokens: 2048,
+    });
+    expect(cf.modelId).toBe('@cf/meta/llama-3.1-8b-instruct-fast');
+    expect(out.title).toBe('Vinxa Beta Launch Sync');
   });
 });
 
