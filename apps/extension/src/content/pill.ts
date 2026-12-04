@@ -121,7 +121,7 @@ function initPill() {
   };
 
   const ticker = window.setInterval(() => {
-    if (!document.body.contains(host)) {
+    if (!host.isConnected) {
       window.clearInterval(ticker);
       return;
     }
@@ -131,14 +131,12 @@ function initPill() {
   }, 1000);
 
   chrome.runtime.onMessage.addListener((msg: unknown) => {
-    if (
-      msg &&
-      typeof msg === 'object' &&
-      't' in msg &&
-      'state' in msg &&
-      (msg as { t: unknown }).t === 'STATE'
-    ) {
-      updateUi((msg as unknown as { state: RecorderState }).state);
+    if (!msg || typeof msg !== 'object' || !('t' in msg)) return;
+    const typed = msg as { t: unknown; state?: RecorderState };
+    if (typed.t === 'STATE' && typed.state) {
+      updateUi(typed.state);
+    } else if (typed.t === 'STOPPED') {
+      host.remove();
     }
   });
 
