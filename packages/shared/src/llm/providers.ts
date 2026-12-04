@@ -102,7 +102,7 @@ export class GeminiProvider implements LlmProvider {
 
   public constructor(
     private readonly apiKey: string,
-    modelId = 'gemini-2.0-flash',
+    modelId = 'gemini-2.5-flash',
     private readonly fetchImpl: typeof fetch = fetch,
   ) {
     this.modelId = modelId;
@@ -149,7 +149,7 @@ export class GroqProvider implements LlmProvider {
 
   public constructor(
     private readonly apiKey: string,
-    modelId = 'llama-3.3-70b-versatile',
+    modelId = 'openai/gpt-oss-120b',
     private readonly fetchImpl: typeof fetch = fetch,
   ) {
     this.modelId = modelId;

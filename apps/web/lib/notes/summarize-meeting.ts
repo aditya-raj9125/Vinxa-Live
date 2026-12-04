@@ -32,10 +32,10 @@ export function createConfiguredLlm(): LlmProvider {
   const groqKey = env.GROQ_API_KEY;
 
   const gemini = geminiKey
-    ? new GeminiProvider(geminiKey, env.GEMINI_MODEL ?? 'gemini-2.0-flash')
+    ? new GeminiProvider(geminiKey, env.GEMINI_MODEL ?? 'gemini-2.5-flash')
     : null;
   const groq = groqKey
-    ? new GroqProvider(groqKey, env.GROQ_MODEL ?? 'llama-3.3-70b-versatile')
+    ? new GroqProvider(groqKey, env.GROQ_MODEL ?? 'openai/gpt-oss-120b')
     : null;
 
   if (gemini && groq) return new FallbackLlmProvider(gemini, groq);
