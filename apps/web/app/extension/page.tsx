@@ -47,7 +47,7 @@ export default function ExtensionPage() {
           <span>Recording hotkey</span>
           <Keycap>Alt</Keycap>
           <Keycap>Shift</Keycap>
-          <Keycap>R</Keycap>
+          <Keycap>V</Keycap>
         </div>
 
         <div className="mt-10 flex flex-wrap gap-3">

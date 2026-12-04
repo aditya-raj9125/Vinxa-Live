@@ -36,21 +36,23 @@ const FOOTER_COLUMNS = [
 
 export function SiteFooter() {
   return (
-    <footer className="px-4 pb-8 pt-12 sm:px-6">
-      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-teal-500/10 p-8 shadow-sm sm:p-12">
+    <footer className="px-4 pb-8 pt-12 sm:px-8 lg:px-10">
+      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-accent/10 p-8 shadow-sm sm:p-12">
         <div className="relative z-10 grid gap-10 lg:grid-cols-[1.2fr_2fr]">
           <div className="space-y-4">
             <h2 className="font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl">
               When Calls End,
               <br />
-              <span className="text-teal-600 dark:text-teal-400">Vinxa Delivers!</span>
+              <span className="font-serif font-normal italic text-warn dark:text-accent">
+                Vinxa Delivers!
+              </span>
             </h2>
             <div>
               <Link
                 href="/app"
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-fg"
               >
-                Try Now →
+                Open Dashboard →
               </Link>
             </div>
           </div>
@@ -75,7 +77,7 @@ export function SiteFooter() {
 
         <div
           aria-hidden="true"
-          className="pointer-events-none mt-10 select-none font-display text-6xl font-extrabold tracking-tighter text-fg/[0.04] sm:text-8xl"
+          className="pointer-events-none mt-10 select-none font-display text-5xl font-extrabold tracking-tighter text-fg/[0.05] sm:text-8xl"
         >
           Vinxa Live
         </div>

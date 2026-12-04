@@ -1,13 +1,15 @@
 'use client';
 
 import { useState } from 'react';
+import { Laptop, Smartphone } from 'lucide-react';
 import { Badge } from '@vinxa/ui';
+import { Reveal } from './reveal';
 
 const SCENARIOS = [
   {
     id: 'meet',
     label: 'Google Meet',
-    status: 'Extension · Alt+Shift+R',
+    status: 'Extension · Alt+Shift+V',
     lines: [
       { speaker: 'Priya (You)', time: '00:42', text: "Agreed, we'll launch the beta on 15 January." },
       { speaker: 'Arjun', time: '00:48', text: "Sure, I'll finalise the landing page by Friday." },
@@ -41,11 +43,20 @@ export function HowItWorks() {
   const current = SCENARIOS.find((s) => s.id === selected) ?? SCENARIOS[0];
 
   return (
-    <section id="how-it-works" className="bg-neutral-950 px-4 py-20 text-white sm:px-6">
-      <div className="mx-auto max-w-5xl space-y-8 text-center">
-        <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-          How Vinxa Actually Works
-        </h2>
+    <section
+      id="how-it-works"
+      className="border-y border-line bg-surface2/60 px-4 py-20 sm:px-8 lg:px-10"
+    >
+      <Reveal className="mx-auto max-w-6xl space-y-8 text-center">
+        <div className="space-y-2">
+          <h2 className="font-display text-3xl font-bold tracking-tight text-fg sm:text-4xl">
+            How Vinxa Actually Works
+          </h2>
+          <p className="mx-auto max-w-xl text-sm text-muted">
+            Capture in your browser tab and follow the transcript, summary, and action items live
+            from any signed-in device.
+          </p>
+        </div>
 
         <div className="flex flex-wrap justify-center gap-2">
           {SCENARIOS.map((item) => (
@@ -53,10 +64,10 @@ export function HowItWorks() {
               key={item.id}
               type="button"
               onClick={() => setSelected(item.id)}
-              className={`rounded-full border px-4 py-2 text-xs font-medium transition-colors ${
+              className={`rounded-full border px-4 py-2 text-xs font-semibold transition-all duration-150 ${
                 selected === item.id
-                  ? 'border-teal-500/60 bg-teal-500/15 text-teal-300'
-                  : 'border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white'
+                  ? 'border-accent bg-accent text-accent-ink shadow-sm'
+                  : 'border-line bg-surface text-muted hover:border-fg/30 hover:text-fg'
               }`}
             >
               {item.label}
@@ -64,29 +75,46 @@ export function HowItWorks() {
           ))}
         </div>
 
-        <div className="mx-auto max-w-3xl rounded-2xl border border-teal-500/20 bg-gradient-to-b from-teal-950/40 to-neutral-950 p-6 text-left shadow-2xl sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-4">
-            <span className="font-mono text-xs text-teal-400">{current.status}</span>
-            <Badge className="border-red-500/40 bg-red-500/15 text-red-400">● REC · No Bot</Badge>
+        <div
+          key={current.id}
+          className="animate-vinxa-fade-up mx-auto max-w-3xl rounded-2xl border border-line bg-surface p-5 text-left shadow-soft sm:p-8"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
+            <span className="font-mono text-xs font-medium text-fg">{current.status}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface2 px-2.5 py-1 text-[11px] font-medium text-muted">
+                <Laptop className="h-3 w-3 text-info" aria-hidden="true" />
+                <Smartphone className="h-3 w-3 text-info" aria-hidden="true" />
+                Synced live
+              </span>
+              <Badge variant="rec" className="gap-1.5">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+                REC · No Bot
+              </Badge>
+            </div>
           </div>
 
           <div className="mt-5 space-y-3">
-            {current.lines.map((line) => (
-              <div key={line.time} className="rounded-xl border border-neutral-800 bg-neutral-900/80 p-3.5">
-                <div className="flex items-center justify-between text-xs text-neutral-400">
-                  <span className="font-semibold text-teal-300">{line.speaker}</span>
+            {current.lines.map((line, index) => (
+              <div
+                key={line.time}
+                style={{ animationDelay: `${index * 90}ms` }}
+                className="animate-vinxa-fade-up rounded-xl border border-line bg-surface2/60 p-3.5 transition-colors hover:bg-surface2"
+              >
+                <div className="flex items-center justify-between text-xs text-muted">
+                  <span className="font-semibold text-fg">{line.speaker}</span>
                   <span className="font-mono">{line.time}</span>
                 </div>
-                <p className="mt-1 text-sm text-neutral-100">{line.text}</p>
+                <p className="mt-1 text-sm text-fg">{line.text}</p>
               </div>
             ))}
           </div>
 
-          <div className="mt-5 rounded-xl border border-teal-500/30 bg-teal-500/10 p-3.5 text-sm text-teal-200">
-            <strong>Grounded Note:</strong> {current.decision}
+          <div className="mt-5 rounded-xl border border-accent/40 bg-accent/10 p-3.5 text-sm text-fg">
+            <strong className="font-semibold">Grounded Note:</strong> {current.decision}
           </div>
         </div>
-      </div>
+      </Reveal>
     </section>
   );
 }

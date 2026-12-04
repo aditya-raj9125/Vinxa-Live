@@ -6,11 +6,11 @@
 
 @layer base {
   html {
-    @apply bg-bg text-fg;
+    @apply bg-bg text-fg scroll-smooth;
   }
 
   body {
-    @apply bg-bg text-fg antialiased;
+    @apply bg-bg text-fg antialiased overflow-x-hidden;
     font-feature-settings: 'ss01' on, 'cv11' on;
   }
 
@@ -25,6 +25,37 @@
   }
 }
 
+@keyframes vinxaFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vinxaFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes vinxaEqBar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;
@@ -33,5 +64,18 @@
   .surface-grid {
     background-image: radial-gradient(var(--border) 1px, transparent 1px);
     background-size: 32px 32px;
+  }
+
+  .animate-vinxa-fade-up {
+    animation: vinxaFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-vinxa-float {
+    animation: vinxaFloat 5s ease-in-out infinite;
+  }
+
+  .animate-vinxa-eq {
+    transform-origin: bottom;
+    animation: vinxaEqBar 1.1s ease-in-out infinite;
   }
 }
