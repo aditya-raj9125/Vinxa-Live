@@ -23,7 +23,7 @@ flowchart LR
   WEB -- "/api/stt/token · /api/meetings/:id/jobs/* · export · delete" --> API["Next.js Route Handlers (Vercel)"]
   API --> SB
   API --> DGB["Deepgram pre-recorded (refinement)"]
-  API --> LLM["Gemini (free) / Groq fallback"]
+  API --> LLM["Cloudflare Workers AI"]
   SB -- "Realtime: segment inserts" --> WEB
   API -- "signed webhook" --> HOOK["Azure DevOps / Jira / Slack (optional)"]
 ```
@@ -33,29 +33,29 @@ flowchart LR
 sequenceDiagram
   participant U as User
   participant SW as Service worker
-  participant OFF as Offscreen doc (capture-core)
+  participant OFD as Offscreen doc (capture-core)
   participant API as Next.js API
   participant DG as Deepgram
   participant DB as Supabase
-  U->>SW: Alt+Shift+R (grants activeTab)
+  U->>SW: Alt+Shift+V (grants activeTab)
   SW->>U: inject consent overlay (countdown 3s, Esc cancels)
   U->>SW: confirm
   SW->>DB: rpc create_meeting (creates meeting + consent_record + "You" speaker)
   SW->>SW: tabCapture.getMediaStreamId(targetTabId)
-  SW->>OFF: START {meetingId, streamId, config}
-  OFF->>API: POST /api/stt/token (Bearer user JWT via SW)
-  API-->>OFF: ephemeral token
-  OFF->>DG: open WS mic + WS tab (linear16/16k, interim, diarize on tab)
+  SW->>OFD: START {meetingId, streamId, config}
+  OFD->>API: POST /api/stt/token (Bearer user JWT via SW)
+  API-->>OFD: ephemeral token
+  OFD->>DG: open WS mic + WS tab (linear16/16k, interim, diarize on tab)
   loop every 100 ms
-    OFF->>DG: PCM frame (+KeepAlive when paused)
-    DG-->>OFF: interim / final results
-    OFF->>SW: STATE/LEVELS/PREVIEW (popup + pill)
+    OFD->>DG: PCM frame (+KeepAlive when paused)
+    DG-->>OFD: interim / final results
+    OFD->>SW: STATE/LEVELS/PREVIEW (popup + pill)
   end
-  OFF->>DB: upsert finalized segments (batched 1.5 s, outbox on failure)
-  OFF->>DB: upload audio part every 5 min (mic-0001.webm, tab-0001.webm)
-  U->>SW: Alt+Shift+R (stop)
-  OFF->>DG: CloseStream, drain finals
-  OFF->>DB: flush outbox, last audio parts
+  OFD->>DB: upsert finalized segments (batched 1.5 s, outbox on failure)
+  OFD->>DB: upload audio part every 5 min (mic-0001.webm, tab-0001.webm)
+  U->>SW: Alt+Shift+V (stop)
+  OFD->>DG: CloseStream, drain finals
+  OFD->>DB: flush outbox, last audio parts
   SW->>DB: update meeting status=processing
   Note over API,DB: web app runs jobs: refine → summarize → title (client-orchestrated, idempotent)
 ```
@@ -109,5 +109,5 @@ Verified against installed `@types/chrome@0.0.354` (and MV3 spec):
 - Offscreen documents only have access to `chrome.runtime` messaging (no `chrome.storage` or `chrome.tabs`), so auth tokens are requested from the background service worker via `NEED_TOKEN` / `TOKEN`.
 - Microphone permission prompts cannot be triggered from an offscreen document; on `MIC_DENIED`, the background opens `permissions.html` in a tab to prompt `getUserMedia({ audio: true })`, then closes and resumes.
 - `chrome.runtime.onMessageExternal`: checks `sender.origin` against exact `ALLOWED_WEB_ORIGINS` (no wildcards in `externally_connectable.matches`).
-- `chrome.commands`: `Alt+Shift+R` / `Alt+Shift+P` / `Alt+Shift+M` work when browser has focus; Chrome supports optional "Global" scope at `chrome://extensions/shortcuts`, while Edge may not — documented honestly in Settings.
+- `chrome.commands`: `Alt+Shift+V` / `Alt+Shift+P` / `Alt+Shift+M` work when browser has focus; Chrome supports optional "Global" scope at `chrome://extensions/shortcuts`, while Edge may not — documented honestly in Settings.
 - esbuild MV3 bundle: ESM service worker (`background.js`), separate IIFE bundles for `offscreen.js`, `popup.js`, `content-pill.js`, `content-consent.js`, `permissions.js`, and `worklets/pcm16-framer.js` (no `eval`, no remote code, no inline scripts).
