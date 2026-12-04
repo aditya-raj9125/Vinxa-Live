@@ -83,22 +83,28 @@ function toRecorderStt(status: ProviderSttStatus): RecorderState['stt']['mic'] {
 }
 
 function toSegmentInput(meetingId: string, segment: AssembledSegment): SegmentInput {
+  const startMs = Math.max(0, Math.round(segment.startMs));
+  const endMs = Math.max(startMs, Math.round(segment.endMs));
   return {
     meeting_id: meetingId,
     speaker_id: segment.speakerId,
     source: segment.source,
     pass: 'live',
-    seq: segment.seq,
-    start_ms: segment.startMs,
-    end_ms: segment.endMs,
+    seq: Math.max(0, Math.round(segment.seq)),
+    start_ms: startMs,
+    end_ms: endMs,
     text: segment.text,
     confidence: segment.confidence,
-    words: segment.words.map((word) => ({
-      w: word.word,
-      s: word.startMs,
-      e: word.endMs,
-      c: word.confidence,
-    })),
+    words: segment.words.map((word) => {
+      const s = Math.max(0, Math.round(word.startMs));
+      const e = Math.max(s, Math.round(word.endMs));
+      return {
+        w: word.word,
+        s,
+        e,
+        c: word.confidence,
+      };
+    }),
   };
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JobKind, JobRow } from '@vinxa/shared';
 import { createClient } from '@/lib/supabase/browser';
 
@@ -9,6 +9,8 @@ const JOB_ORDER: JobKind[] = ['refine', 'summarize', 'title'];
 export function useProcessingPipeline(meetingId: string, initialStatus: string) {
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [running, setRunning] = useState(false);
+  const runningRef = useRef(false);
+  const autoStartedRef = useRef(false);
 
   const loadJobs = useCallback(async () => {
     const supabase = createClient();
@@ -35,24 +37,27 @@ export function useProcessingPipeline(meetingId: string, initialStatus: string) 
   );
 
   const runPipeline = useCallback(async () => {
-    if (running) return;
+    if (runningRef.current) return;
+    runningRef.current = true;
     setRunning(true);
     try {
       const current = await loadJobs();
       for (const kind of JOB_ORDER) {
         const row = current.find((j) => j.kind === kind);
-        if (row?.status === 'done') continue;
+        if (row?.status === 'done' || row?.status === 'skipped') continue;
         const ok = await runJob(kind);
         if (!ok && kind === 'summarize') break;
       }
     } finally {
+      runningRef.current = false;
       setRunning(false);
     }
-  }, [loadJobs, runJob, running]);
+  }, [loadJobs, runJob]);
 
   useEffect(() => {
     void loadJobs();
-    if (initialStatus === 'processing') {
+    if (initialStatus === 'processing' && !autoStartedRef.current) {
+      autoStartedRef.current = true;
       void runPipeline();
     }
   }, [initialStatus, loadJobs, runPipeline]);

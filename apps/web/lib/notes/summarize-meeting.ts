@@ -171,7 +171,13 @@ export async function runSummarizeJob(opts: {
     const segments =
       (refinedRes.data?.length ?? 0) > 0 ? (refinedRes.data ?? []) : (liveRes.data ?? []);
     if (segments.length === 0) {
-      throw new AppError('VALIDATION', 'Cannot generate notes from an empty transcript.');
+      await supabase
+        .from('jobs')
+        .update({ status: 'skipped', finished_at: new Date().toISOString(), last_error: null })
+        .eq('meeting_id', meetingId)
+        .eq('kind', 'summarize');
+      await supabase.from('meetings').update({ status: 'ready' }).eq('id', meetingId);
+      return { status: 'done', title: 'Untitled meeting' };
     }
 
     const speakerNames = new Map((speakersRes.data ?? []).map((s) => [s.id, s.display_name]));

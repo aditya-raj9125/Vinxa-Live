@@ -168,13 +168,17 @@ export class DeepgramProvider
       const alternative = message.channel.alternatives[0];
       if (alternative === undefined) return;
 
-      const words: SttWord[] = alternative.words.map((word) => ({
-        word: word.word,
-        startMs: this.absolute(word.start * 1000),
-        endMs: this.absolute(word.end * 1000),
-        confidence: word.confidence,
-        ...(word.speaker === undefined ? {} : { speaker: word.speaker }),
-      }));
+      const words: SttWord[] = alternative.words.map((word) => {
+        const startMs = Math.max(0, Math.round(this.absolute(word.start * 1000)));
+        const endMs = Math.max(startMs, Math.round(this.absolute(word.end * 1000)));
+        return {
+          word: word.word,
+          startMs,
+          endMs,
+          confidence: word.confidence,
+          ...(word.speaker === undefined ? {} : { speaker: word.speaker }),
+        };
+      });
       const lastWord = words[words.length - 1];
       const audioEndMs =
         lastWord?.endMs ?? this.absolute((message.start + message.duration) * 1000);
