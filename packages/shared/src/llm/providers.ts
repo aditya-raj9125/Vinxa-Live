@@ -193,6 +193,33 @@ export class GroqProvider implements LlmProvider {
   }
 }
 
+function toStandardJsonSchema(node: unknown): Record<string, unknown> {
+  if (!node || typeof node !== 'object' || Array.isArray(node)) {
+    return {};
+  }
+  const src = node as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  if (typeof src.type === 'string') {
+    const lower = src.type.toLowerCase();
+    out.type = src.nullable === true ? [lower, 'null'] : lower;
+  }
+  if (Array.isArray(src.required)) {
+    out.required = src.required;
+  }
+  if (src.properties && typeof src.properties === 'object' && !Array.isArray(src.properties)) {
+    out.properties = Object.fromEntries(
+      Object.entries(src.properties as Record<string, unknown>).map(([k, v]) => [
+        k,
+        toStandardJsonSchema(v),
+      ]),
+    );
+  }
+  if (src.items !== undefined) {
+    out.items = toStandardJsonSchema(src.items);
+  }
+  return out;
+}
+
 export class CloudflareProvider implements LlmProvider {
   public readonly modelId: string;
 
@@ -206,6 +233,9 @@ export class CloudflareProvider implements LlmProvider {
   }
 
   public async generateJson<T>(opts: GenerateJsonOptions<T>): Promise<T> {
+    const standardSchema = toStandardJsonSchema(opts.jsonSchema);
+    const systemPrompt = `${opts.system}\n\nReturn valid JSON matching this JSON Schema exactly:\n${JSON.stringify(standardSchema)}`;
+
     return callRawAndValidate(async (userPrompt) => {
       const res = await fetchWithRetry(
         `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(this.accountId)}/ai/v1/chat/completions`,
@@ -219,9 +249,12 @@ export class CloudflareProvider implements LlmProvider {
             model: this.modelId,
             temperature: 0.2,
             max_tokens: opts.maxOutputTokens,
-            response_format: { type: 'json_object' },
+            response_format: {
+              type: 'json_schema',
+              json_schema: standardSchema,
+            },
             messages: [
-              { role: 'system', content: opts.system },
+              { role: 'system', content: systemPrompt },
               { role: 'user', content: userPrompt },
             ],
           }),

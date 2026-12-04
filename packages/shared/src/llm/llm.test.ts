@@ -136,6 +136,13 @@ describe('LLM providers', () => {
     });
     expect(cf.modelId).toBe('@cf/meta/llama-3.1-8b-instruct-fast');
     expect(out.title).toBe('Vinxa Beta Launch Sync');
+    const firstCallInit = (cfFetch.mock.calls[0] as unknown[] | undefined)?.[1] as RequestInit | undefined;
+    const rawBody = typeof firstCallInit?.body === 'string' ? firstCallInit.body : '{}';
+    const sentBody = JSON.parse(rawBody) as {
+      response_format?: { type?: string; json_schema?: { type?: string } };
+    };
+    expect(sentBody.response_format?.type).toBe('json_schema');
+    expect(sentBody.response_format?.json_schema?.type).toBe('object');
   });
 });
 
