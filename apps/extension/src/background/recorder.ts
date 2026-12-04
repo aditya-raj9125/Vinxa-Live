@@ -16,6 +16,7 @@ import type { OffToBg, UiToBg } from '../shared/messages';
 import { getAccessToken } from './auth';
 import {
   createIdleRecorderState,
+  createInitialSessionState,
   loadSessionState,
   saveSessionState,
   updateSessionState,
@@ -327,10 +328,20 @@ export async function handleUiCommand(
     case 'OPEN_LIVE_VIEW': {
       const state = await loadSessionState();
       const { webOrigin } = getBuildConfig();
+      const isStopped = state.recorder.phase === 'stopped';
       const url = state.recorder.meetingId
-        ? `${webOrigin}/app/meetings/${state.recorder.meetingId}/live`
+        ? isStopped
+          ? `${webOrigin}/app/meetings/${state.recorder.meetingId}`
+          : `${webOrigin}/app/meetings/${state.recorder.meetingId}/live`
         : `${webOrigin}/app`;
       await chrome.tabs.create({ url });
+      if (isStopped) {
+        await saveSessionState(createInitialSessionState());
+      }
+      return {};
+    }
+    case 'RESET_IDLE': {
+      await saveSessionState(createInitialSessionState());
       return {};
     }
     case 'SIGN_OUT':

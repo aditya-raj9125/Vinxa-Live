@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { Badge, Button, EmptyState, ErrorState, Keycap } from '@vinxa/ui';
+import { Button, EmptyState, ErrorState, Keycap } from '@vinxa/ui';
 import { getProfile } from '@/lib/repos/profile';
 import { listMeetings } from '@/lib/repos/meetings';
 import { createClient } from '@/lib/supabase/server';
+import { ExtensionStatusChip } from '@/components/app/extension-status-chip';
 import { StatTiles } from '@/components/app/stat-tiles';
 import { RecentMeetings } from '@/components/app/recent-meetings';
 
@@ -53,10 +54,8 @@ export default async function DashboardPage() {
         <span>Hotkey</span>
         <Keycap>Alt</Keycap>
         <Keycap>Shift</Keycap>
-        <Keycap>R</Keycap>
-        <Badge variant="neutral" className="ml-1">
-          Extension not connected
-        </Badge>
+        <Keycap>V</Keycap>
+        <ExtensionStatusChip variant="hotkey" />
       </div>
 
       <StatTiles meetings={meetings.length} totalMs={totalMs} openActions={0} />
@@ -74,7 +73,7 @@ export default async function DashboardPage() {
         {meetings.length === 0 ? (
           <EmptyState
             title="No meetings yet"
-            description="Press Alt+Shift+R in a Meet, Teams or Zoom tab — or start from here."
+            description="Press Alt+Shift+V in a Meet, Teams or Zoom tab — or start from here."
             action={
               <Button asChild>
                 <Link href="/app/record">Start from here</Link>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -38,17 +38,22 @@ interface MeetingWorkspaceProps {
 
 export function MeetingWorkspace({
   meeting: initialMeeting,
-  segments,
-  speakers,
-  summary,
-  decisions,
+  segments: initialSegments,
+  speakers: initialSpeakers,
+  summary: initialSummary,
+  decisions: initialDecisions,
   actionItems: initialActions,
-  notesDoc,
+  notesDoc: initialNotesDoc,
   initialJobs,
   bookmarks,
 }: MeetingWorkspaceProps) {
   const router = useRouter();
   const [meeting, setMeeting] = useState(initialMeeting);
+  const [segments, setSegments] = useState<SegmentRow[]>(initialSegments);
+  const [speakers, setSpeakers] = useState<SpeakerRow[]>(initialSpeakers);
+  const [summary, setSummary] = useState<SummaryRow | null>(initialSummary);
+  const [decisions, setDecisions] = useState<DecisionRow[]>(initialDecisions);
+  const [notesDoc, setNotesDoc] = useState<NotesDocRow | null>(initialNotesDoc);
   const [titleDraft, setTitleDraft] = useState(initialMeeting.title);
   const [editingTitle, setEditingTitle] = useState(false);
   const [tab, setTab] = useState<'notes' | 'transcript' | 'ask'>('notes');
@@ -65,8 +70,90 @@ export function MeetingWorkspace({
   const [askAnswer, setAskAnswer] = useState<{ answer: string; citations: Array<{ ref: string }> } | null>(null);
   const [asking, setAsking] = useState(false);
 
-  const { jobs, running, retryJob } = useProcessingPipeline(meeting.id, meeting.status);
+  const refreshMeetingData = useCallback(async () => {
+    const supabase = createClient();
+    const [meetingRes, summaryRes, decisionsRes, actionsRes, notesRes, speakersRes, segsRes] =
+      await Promise.all([
+        supabase.from('meetings').select('*').eq('id', initialMeeting.id).maybeSingle(),
+        supabase.from('summaries').select('*').eq('meeting_id', initialMeeting.id).maybeSingle(),
+        supabase
+          .from('decisions')
+          .select('*')
+          .eq('meeting_id', initialMeeting.id)
+          .order('created_at', { ascending: true }),
+        supabase
+          .from('action_items')
+          .select('*')
+          .eq('meeting_id', initialMeeting.id)
+          .order('created_at', { ascending: true }),
+        supabase.from('notes_docs').select('*').eq('meeting_id', initialMeeting.id).maybeSingle(),
+        supabase.from('speakers').select('*').eq('meeting_id', initialMeeting.id),
+        supabase
+          .from('transcript_segments')
+          .select('*')
+          .eq('meeting_id', initialMeeting.id)
+          .order('start_ms', { ascending: true }),
+      ]);
+
+    if (meetingRes.data) {
+      const nextMeeting = meetingRes.data;
+      setMeeting(nextMeeting);
+      setTitleDraft((cur) => (editingTitle ? cur : nextMeeting.title));
+    }
+    if (summaryRes.data !== undefined) setSummary(summaryRes.data);
+    if (decisionsRes.data) setDecisions(decisionsRes.data);
+    if (actionsRes.data) setActionItems(actionsRes.data);
+    if (notesRes.data !== undefined) setNotesDoc(notesRes.data);
+    if (speakersRes.data) setSpeakers(speakersRes.data);
+    if (segsRes.data) {
+      const refined = segsRes.data.filter((s) => s.pass === 'refined');
+      const live = segsRes.data.filter((s) => s.pass === 'live');
+      setSegments(refined.length > 0 ? refined : live);
+    }
+  }, [editingTitle, initialMeeting.id]);
+
+  const { jobs, running, retryJob } = useProcessingPipeline(
+    meeting.id,
+    meeting.status,
+    refreshMeetingData,
+  );
   const displayJobs = jobs.length > 0 ? jobs : initialJobs;
+
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`meeting-realtime-${initialMeeting.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'meetings', filter: `id=eq.${initialMeeting.id}` },
+        () => void refreshMeetingData(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'summaries', filter: `meeting_id=eq.${initialMeeting.id}` },
+        () => void refreshMeetingData(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'decisions', filter: `meeting_id=eq.${initialMeeting.id}` },
+        () => void refreshMeetingData(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'action_items', filter: `meeting_id=eq.${initialMeeting.id}` },
+        () => void refreshMeetingData(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'transcript_segments', filter: `meeting_id=eq.${initialMeeting.id}` },
+        () => void refreshMeetingData(),
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [initialMeeting.id, refreshMeetingData]);
 
   const segmentStartById = useMemo(
     () => new Map(segments.map((s) => [s.id, s.start_ms])),

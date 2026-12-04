@@ -140,6 +140,7 @@ export function createExternalMessageHandler(
   allowedOrigins: Set<string> = getAllowedWebOrigins(),
   version = '0.1.0',
   onControl?: (cmd: 'STOP' | 'PAUSE' | 'RESUME') => Promise<void>,
+  getStatus?: () => Promise<{ phase: string; meetingId?: string }>,
 ) {
   return (
     message: unknown,
@@ -170,8 +171,18 @@ export function createExternalMessageHandler(
 
     const msg = parsed.data;
     if (msg.t === 'PING') {
-      sendResponse({ ok: true, version, connected: true });
-      return false;
+      if (!getStatus) {
+        sendResponse({ ok: true, version, connected: true });
+        return false;
+      }
+      getStatus()
+        .then((status) => {
+          sendResponse({ ok: true, version, connected: true, ...status });
+        })
+        .catch(() => {
+          sendResponse({ ok: true, version, connected: true });
+        });
+      return true;
     }
 
     if (msg.t === 'OPEN_POPUP_HINT') {

@@ -6,11 +6,17 @@ import { createClient } from '@/lib/supabase/browser';
 
 const JOB_ORDER: JobKind[] = ['refine', 'summarize', 'title'];
 
-export function useProcessingPipeline(meetingId: string, initialStatus: string) {
+export function useProcessingPipeline(
+  meetingId: string,
+  initialStatus: string,
+  onJobComplete?: (kind: JobKind) => void | Promise<void>,
+) {
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [running, setRunning] = useState(false);
   const runningRef = useRef(false);
   const autoStartedRef = useRef(false);
+  const onJobCompleteRef = useRef(onJobComplete);
+  onJobCompleteRef.current = onJobComplete;
 
   const loadJobs = useCallback(async () => {
     const supabase = createClient();
@@ -31,6 +37,9 @@ export function useProcessingPipeline(meetingId: string, initialStatus: string) 
         body: '{}',
       });
       await loadJobs();
+      if (res.ok) {
+        await onJobCompleteRef.current?.(kind);
+      }
       return res.ok;
     },
     [loadJobs, meetingId],

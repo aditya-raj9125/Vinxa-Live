@@ -48,6 +48,7 @@ export const UiToBgSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('MARK'), note: z.string().max(500).optional() }),
   z.object({ t: z.literal('SIGN_OUT') }),
   z.object({ t: z.literal('OPEN_LIVE_VIEW') }),
+  z.object({ t: z.literal('RESET_IDLE') }),
 ]);
 
 export type UiToBg = z.infer<typeof UiToBgSchema>;

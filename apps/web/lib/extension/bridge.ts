@@ -90,18 +90,27 @@ export function sendExternalMessage<T = Record<string, unknown>>(
 export interface DetectedExtension {
   extensionId: string;
   version: string;
+  phase?: string;
+  meetingId?: string;
 }
 
 export async function pingExtension(extraId?: string | null): Promise<DetectedExtension | null> {
   const ids = getConfiguredExtensionIds(extraId);
   for (const id of ids) {
-    const res = await sendExternalMessage<{ version?: string; connected?: boolean }>(id, {
+    const res = await sendExternalMessage<{
+      version?: string;
+      connected?: boolean;
+      phase?: string;
+      meetingId?: string;
+    }>(id, {
       t: 'PING',
     });
     if (res.ok) {
       return {
         extensionId: id,
         version: typeof res.version === 'string' ? res.version : '0.1.0',
+        ...(typeof res.phase === 'string' ? { phase: res.phase } : {}),
+        ...(typeof res.meetingId === 'string' ? { meetingId: res.meetingId } : {}),
       };
     }
   }

@@ -28,7 +28,7 @@
   ],
   "commands": {
     "toggle-recording": {
-      "suggested_key": { "default": "Alt+Shift+R", "mac": "Alt+Shift+R" },
+      "suggested_key": { "default": "Alt+Shift+V", "mac": "Alt+Shift+V" },
       "description": "Start / stop recording"
     },
     "toggle-pause": {

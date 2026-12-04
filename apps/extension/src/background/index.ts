@@ -31,11 +31,22 @@ chrome.runtime.onStartup.addListener(() => {
 });
 
 chrome.runtime.onMessageExternal.addListener(
-  createExternalMessageHandler(undefined, '0.1.0', async (cmd) => {
-    if (cmd === 'STOP') await stopRecording();
-    else if (cmd === 'PAUSE') await pauseRecording();
-    else await resumeRecording();
-  }),
+  createExternalMessageHandler(
+    undefined,
+    '0.1.0',
+    async (cmd) => {
+      if (cmd === 'STOP') await stopRecording();
+      else if (cmd === 'PAUSE') await pauseRecording();
+      else await resumeRecording();
+    },
+    async () => {
+      const state = await loadSessionState();
+      return {
+        phase: state.recorder.phase,
+        ...(state.recorder.meetingId ? { meetingId: state.recorder.meetingId } : {}),
+      };
+    },
+  ),
 );
 
 chrome.commands.onCommand.addListener((command, tab) => {
