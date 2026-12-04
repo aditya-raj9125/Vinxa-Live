@@ -1,233 +1,366 @@
 # Vinxa Live
 
-**Bot-free AI meeting notetaker.** A Chrome/Edge extension and a Next.js dashboard that capture
-meeting audio in the browser, transcribe it live, and turn it into grounded decisions and action
-items — without a bot joining the call.
-
-> **Project status — Phases 1–4 implemented (all automated gates green).** The monorepo, Supabase RLS data layer,
-> capture-core + Deepgram Nova-3 streaming, MV3 Chrome/Edge extension, two-pass refinement, grounded AI notes,
-> Notion-style meeting workspace, search, MD/PDF export, share links, and permanent delete are built and verified.
-> See [`docs/PROGRESS.md`](docs/PROGRESS.md) for the verified gate ledger and pending manual browser/audio QA.
+**Bot-free AI meeting notetaker.** A Chrome/Edge MV3 extension and a Next.js dashboard that capture meeting audio directly in the browser, stream live speaker-labeled transcripts, and generate grounded decisions, action items, and editable meeting notes — without adding a bot to the call.
 
 ---
 
-## Why
+## Core Principles
 
-Priya is an engineering manager with 5–7 Meet/Teams/Zoom-web calls a day. When a call ends, the
-next one starts in two minutes. She needs notes she can trust *now* — but typing means missing the
-conversation, and bot notetakers feel awkward in front of clients.
+1. **No bot in the room** — Audio is captured directly from your browser tab and local microphone rather than joining calls as an external guest.
+2. **Visible, explicit consent** — Capture starts only after an explicit user action and stored consent record; a pulsing red `REC` toolbar badge, extension dot, floating in-page pill, and dashboard status pill remain visible throughout recording.
+3. **Grounded AI outputs** — Every decision, key point, and action item cites real transcript segments. Unmentioned owners and due dates stay `null` instead of being fabricated.
+4. **Full ownership & real deletion** — One-click permanent deletion removes audio chunks from Supabase Storage, cascades all Postgres rows, and returns a deletion receipt.
 
-Vinxa Live is built around three constraints:
-
-1. **No bot in the room** — audio is captured by the browser, not a participant.
-2. **Visible consent** — recording never starts without an explicit action and a stored consent
-   record; a REC pill and toolbar badge stay visible.
-3. **Grounded notes** — every decision and action item cites real transcript segments. Unknown
-   owners and dates stay empty instead of being invented.
+---
 
 ## Architecture
 
+### System Topology
+
 ```mermaid
 flowchart LR
-  subgraph Browser["Chrome / Edge"]
-    EXT["Extension (MV3)\ntab = microphone capture"]
-    WEB["Next.js dashboard\nrecorder · meetings · settings"]
-    CORE["@vinxa/capture-core\naudio graph · STT · segments · outbox"]
+  subgraph Client["Chrome / Edge Browser"]
+    EXT["MV3 Extension\nService Worker · Offscreen · Popup · Floating Pill"]
+    WEB["Next.js Web App\nDashboard · Live View · Meeting Workspace"]
+    CORE["@vinxa/capture-core\nAudioGraph · StreamingTranscriber · SegmentAssembler · Outbox"]
   end
+
+  subgraph Cloud["Serverless & AI Services"]
+    API["Next.js Route Handlers\n(Vercel Serverless)"]
+    DG_LIVE["Deepgram Nova-3\nLive Streaming WebSocket"]
+    DG_REF["Deepgram Nova-3\nPre-recorded Refinement"]
+    CF["Cloudflare Workers AI\n@cf/meta/llama-3.1-8b-instruct-fast"]
+  end
+
+  SB[("Supabase\nPostgres · Auth · Storage · Realtime")]
+  HOOK["External Webhook\nSlack · Jira · Azure DevOps"]
 
   EXT --- CORE
   WEB --- CORE
-  CORE -- "PCM16 16 kHz, ephemeral token" --> DG["Deepgram Nova-3"]
-  CORE -- "segments (RLS upsert)" --> SB[("Supabase\nPostgres · Auth · Storage · Realtime")]
-  WEB -- "/api/*" --> API["Next.js route handlers"]
+  CORE -- "PCM16 16 kHz WebSocket\n(ephemeral Bearer token)" --> DG_LIVE
+  CORE -- "RLS segment upserts +\nOpus audio parts" --> SB
+  WEB -- "/api/stt/token · jobs · export · share · delete" --> API
   API --> SB
-  API --> LLM["Gemini / Groq"]
+  API --> DG_REF
+  API -- "JSON Schema mode" --> CF
+  SB -- "Realtime updates\n(meetings · segments · action items)" --> WEB
+  API -- "HMAC-SHA256 HTTPS" --> HOOK
 ```
 
-Two independent audio sources are transcribed separately: the microphone ("You") and the meeting
-tab (remote speakers, diarised). A sample-counter clock keeps audio and transcript aligned.
+### Live Recording & Sync Flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as User
+  participant SW as Extension Service Worker
+  participant OFD as Offscreen Doc (capture-core)
+  participant API as Next.js API
+  participant DG as Deepgram Nova-3
+  participant DB as Supabase
+  participant WEB as Web Dashboard
+
+  U->>SW: Press Alt+Shift+V or click Start recording
+  SW->>U: Prompt participant consent
+  U->>SW: Confirm consent
+  SW->>DB: rpc create_meeting (meeting + consent_record + "You" speaker)
+  SW->>SW: tabCapture.getMediaStreamId(targetTabId)
+  SW->>OFD: START {meetingId, streamId, config}
+  OFD->>API: POST /api/stt/token (Bearer JWT)
+  API-->>OFD: Ephemeral Deepgram token (120 s TTL)
+  OFD->>DG: Open WS mic + WS tab (linear16 / 16 kHz)
+  loop Every 100 ms frame
+    OFD->>DG: PCM16 audio frame (or KeepAlive if paused)
+    DG-->>OFD: Interim & final transcript words
+    OFD->>SW: STATE / LEVELS / PREVIEW (updates popup & pill)
+  end
+  OFD->>DB: Batch-upsert final segments (1.5 s) + Outbox fallback
+  OFD->>DB: Upload Opus audio part every 5 min (max 50 MB)
+  DB-->>WEB: Realtime transcript & status updates
+  U->>SW: Press Alt+Shift+V or click Stop
+  OFD->>DG: Finalize + CloseStream
+  OFD->>DB: Flush outbox & final audio parts
+  SW->>DB: Set meeting status = processing
+```
+
+### Post-Meeting Processing & Output Pipeline
+
+```mermaid
+flowchart LR
+  REC["Uploaded Opus Audio Parts\n(Supabase Storage)"] --> REF["1. Refine Job\nDeepgram Nova-3 Diarized Pass"]
+  REF --> SWAP["Atomic Swap\nrpc apply_refinement"]
+  SWAP --> SUM["2. Summarize Job\nCloudflare Workers AI (JSON Schema)"]
+  SUM --> GROUND["Grounding Filter\nMap S-refs to UUIDs · Drop ungrounded items"]
+  GROUND --> TITLE["3. Title Job\nAuto-title if title_source = 'auto'"]
+  TITLE --> RT["Supabase Postgres + Realtime"]
+  RT --> WS["Meeting Workspace\nNotes · Transcript · Ask"]
+  RT --> DASH["Home Dashboard\nMeetings · Open Action Items"]
+  WS --> EXP["Export MD / PDF (pdf-lib)\n& Public Share (/s/token)"]
+```
+
+---
 
 ## Features
 
-| Area | Status |
+| Area | Capabilities |
 |---|---|
-| Email magic-link auth, protected dashboard | ✅ Phase 1 |
-| Dual-theme design system (dark default + light) | ✅ Phase 1 |
-| Dashboard, rename/delete shell, settings, privacy page | ✅ Phase 1 |
-| Supabase schema, RLS, RPCs, storage policy | ✅ Phase 1 |
-| Typed API wrapper, rate limiting, client error intake | ✅ Phase 1 |
-| Browser recorder + live transcript (≤2 s) | Phase 2 |
-| Chrome/Edge MV3 extension, hotkeys, consent countdown | Phase 3 |
-| Refined transcript, grounded AI notes, search, export, share, permanent delete | Phase 4 |
+| **Bot-free Capture** | Chrome/Edge MV3 extension (`tabCapture` + offscreen capture that survives popup closes) and browser recorder (`/app/record`) supporting `Tab + Mic` and `Mic only` + Room Mode. |
+| **Live Transcription** | Dual-source Deepgram Nova-3 WebSocket streaming (`16 kHz` PCM16), interim partials, speaker labels (`You` vs diarized remote speakers), silence/overlap markers, echo suppression, and IndexedDB offline outbox. |
+| **Two-Pass Refinement** | Post-stop pre-recorded Deepgram Nova-3 diarization pass over recorded audio chunks, atomically swapped via `apply_refinement` (with automatic fallback to live segments if insufficient audio). |
+| **Grounded AI Notes** | Single-provider **Cloudflare Workers AI** (`@cf/meta/llama-3.1-8b-instruct-fast`) enforcing strict JSON Schema output for Overview, Key Points, Decisions, Action Items, Titles, and Ask-this-meeting Q&A. |
+| **Real-Time Workspace & Sync** | Live extension badge (`REC`), red-dot icon, ticking bottom-left floating pill, synced dashboard `"Recording live"` chip, and Supabase Realtime updates across Meeting Notes, Decisions, Titles, and Home Open Action Items without manual refreshes. |
+| **Editing, Search & Hand-off** | Tiptap rich-text notes editor with autosave, inline meeting/speaker rename, speaker merge, `⌘K` / `/app/search` Postgres full-text search with `?t=<ms>` jump links, Markdown & `pdf-lib` PDF export, revocable public share links (`/s/[token]`), HMAC-signed webhooks with SSRF guard, and permanent delete with receipt. |
 
-## Tech stack
+---
 
-| Layer | Choice |
+## Tech Stack
+
+| Layer | Technology |
 |---|---|
 | Monorepo | pnpm 9.15.9 workspaces + Turborepo |
-| Language | TypeScript 5 (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) |
-| Web | Next.js 15 (App Router) · React 19 · Tailwind CSS 3.4 · Radix/shadcn-style components |
-| Backend | Supabase (Postgres, Auth, Storage, Realtime) |
-| Validation | zod at every boundary |
-| Tests | Vitest |
-| STT / LLM | Deepgram Nova-3 · Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`) |
-| Hosting | Vercel (free tier) |
+| Language | TypeScript 5 (strict mode, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) |
+| Web App | Next.js 15 (App Router) · React 19 · Tailwind CSS 3.4 · Radix UI · Tiptap |
+| Extension | Chrome/Edge MV3 · Preact · esbuild (`background`, `offscreen`, `popup`, content scripts, AudioWorklet) |
+| Database & Realtime | Supabase (PostgreSQL, Auth, Storage, Realtime, RLS, `pg_trgm`) |
+| Speech-to-Text | Deepgram Nova-3 (live WebSocket + pre-recorded batch refinement) |
+| LLM | Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`) with structured JSON Schema |
+| PDF Export | `pdf-lib` (pure JS, serverless-compatible) |
+| Validation & Testing | Zod at every boundary · Vitest |
+| Hosting | Vercel (Next.js app & API routes) |
 
-## Repository layout
+---
 
+## Repository Layout
+
+```text
+apps/
+  web/                   Next.js dashboard, meeting workspace, share view, and API routes
+  extension/             Chrome / Edge MV3 extension + esbuild packager
+packages/
+  shared/                Errors, logger, Result/retry helpers, Zod schemas, LLM client, DB types
+  capture-core/          Shared AudioGraph, AudioWorklet framer, Deepgram client, SegmentAssembler, Outbox
+  ui/                    Design tokens (light & dark themes) and reusable UI components
+  config/                Shared TypeScript, ESLint, and Tailwind presets
+supabase/
+  migrations/            Postgres schema, RLS policies, RPCs, Storage bucket, Realtime publication
+  tests/                 Two-user RLS isolation check procedure
+scripts/                 Key generation (`gen-extension-key.mjs`) and STT evaluation (`stt-eval`)
+docs/                    Product, architecture, database, capture, AI, UI, contracts, standards, deployment
 ```
-apps/web                 Next.js dashboard + API route handlers
-apps/extension           Chrome/Edge MV3 extension (phase 3)
-packages/shared          errors, logger, Result, retry, time, env, zod schemas, DB types
-packages/ui              design tokens + accessible component kit
-packages/config          shared tsconfig, ESLint flat config, Tailwind preset
-packages/capture-core    audio graph + transcription pipeline (phase 2)
-supabase/migrations      schema, RLS, RPCs, storage, realtime
-supabase/tests           two-user RLS verification checklist
-docs                     PRD, architecture, database, transcription, design, contracts, progress
-```
 
-## Getting started
+---
+
+## Getting Started (Local Setup)
 
 ### Prerequisites
 
-- Node.js 22+ (matches `.nvmrc`; Supabase JS requires ≥22)
-- pnpm 9 (`corepack enable` if needed)
-- A Supabase project
+- **Node.js 22+** (matches `.nvmrc`)
+- **pnpm 9** (`corepack enable` if not installed)
+- **Supabase project**
+- **Deepgram API key** with **Member** scope (required for ephemeral `/v1/auth/grant` tokens)
+- **Cloudflare Account ID & Workers AI API Token**
+- **Chrome or Microsoft Edge** (Chromium 116+) for loading the extension
 
-### 1. Install
+### 1. Install Dependencies
 
 ```bash
 pnpm install
 ```
 
-### 2. Configure
+### 2. Apply the Supabase Database Schema
+
+Run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) in the **Supabase SQL Editor**, or push via Supabase CLI:
+
+```bash
+supabase link --project-ref <your-project-ref>
+supabase db push
+```
+
+In the Supabase Dashboard:
+1. Go to **Authentication → Providers** and ensure **Email** authentication is enabled (and Google if desired).
+2. Under **Authentication → URL Configuration**, add Redirect URLs:
+   - `http://localhost:3000/**`
+   - `https://<your-vercel-domain>.vercel.app/**` (for production)
+
+### 3. Generate a Deterministic Extension Key & ID
+
+Run the key generator once from the repository root:
+
+```bash
+node scripts/gen-extension-key.mjs
+```
+
+Keep the printed:
+- **Public key** (`VINXA_EXTENSION_KEY`)
+- **32-character Extension ID** (used in `NEXT_PUBLIC_EXTENSION_IDS` and `ALLOWED_EXTENSION_IDS`)
+
+### 4. Configure Web Environment (`apps/web/.env.local`)
+
+Copy the example file:
 
 ```bash
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-Fill in at minimum:
+Fill in `apps/web/.env.local`:
 
-```
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
+```env
+# Public (exposed to browser)
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<supabase-anon-key>
 NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_EXTENSION_IDS=<32-char-extension-id>
+NEXT_PUBLIC_ENABLE_SIMULATOR=0
+NEXT_PUBLIC_ENABLE_GOOGLE=0
+
+# Server-only secrets
+SUPABASE_SERVICE_ROLE_KEY=<supabase-service-role-key>
+DEEPGRAM_API_KEY=<deepgram-member-scope-key>
+CLOUDFLARE_ACCOUNT_ID=<cloudflare-account-id>
+CLOUDFLARE_API_TOKEN=<cloudflare-workers-ai-token>
+CLOUDFLARE_MODEL=@cf/meta/llama-3.1-8b-instruct-fast
+ALLOWED_EXTENSION_IDS=<32-char-extension-id>
+LOG_LEVEL=info
 ```
 
-### 3. Apply the database schema
+### 5. Configure & Build the Chrome / Edge Extension (`apps/extension`)
 
-In the Supabase SQL editor, run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql).
-Alternatively:
+Copy `apps/extension/.env.example` to `apps/extension/.env`:
 
 ```bash
-supabase link --project-ref <ref>
-supabase db push
+cp apps/extension/.env.example apps/extension/.env
 ```
 
-Enable **Email** auth and add redirect URLs `http://localhost:3000/**`.
+Set the target origin to either local dev (`http://localhost:3000`) or your Vercel URL (`https://<your-app>.vercel.app`):
 
-### 4. Run
+```env
+VINXA_WEB_ORIGIN=http://localhost:3000
+VINXA_API_BASE=http://localhost:3000
+VINXA_SUPABASE_URL=https://<project-ref>.supabase.co
+VINXA_SUPABASE_ANON_KEY=<supabase-anon-key>
+VINXA_EXTENSION_KEY=<base64-public-key-from-step-3>
+```
+
+Build the extension bundle:
+
+```bash
+pnpm --filter @vinxa/extension build
+```
+
+This creates `apps/extension/dist/` (and `apps/extension/vinxa-live-extension-v0.1.0.zip`).
+
+Load it into Chrome or Edge:
+1. Open `chrome://extensions` (or `edge://extensions`).
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and select `apps/extension/dist`.
+4. Pin the **Vinxa Live** extension icon to the toolbar.
+
+### 6. Run the Web App Locally
 
 ```bash
 pnpm dev
 ```
 
-Open <http://localhost:3000>. Sign in with a magic link, or generate one from
-Supabase → Authentication → Users.
+Open [http://localhost:3000](http://localhost:3000), sign in on `/login`, open the extension popup, and click **Sign in to Vinxa Live** to connect the extension session.
 
-### Key routes
+---
+
+## Deploying to Vercel
+
+1. Import the GitHub repository into Vercel.
+2. Set **Root Directory** to `apps/web` and enable **Include source files outside of the Root Directory** so the pnpm workspace packages resolve.
+3. Set **Install Command** to `pnpm install --frozen-lockfile` and **Build Command** to `pnpm --filter @vinxa/web build`.
+4. Add all web environment variables from Step 4 in **Vercel Project Settings → Environment Variables**, replacing `NEXT_PUBLIC_APP_URL` with your `https://<app>.vercel.app` origin.
+5. Update `apps/extension/.env` so `VINXA_WEB_ORIGIN` and `VINXA_API_BASE` point to your Vercel URL, run `pnpm --filter @vinxa/extension build`, click **Reload** in `chrome://extensions`, and re-authenticate the extension popup.
+
+See [`docs/09-DEPLOYMENT.md`](docs/09-DEPLOYMENT.md) for the complete deployment reference and troubleshooting guide.
+
+---
+
+## Keyboard Shortcuts
+
+| Action | Default Shortcut | Notes |
+|---|---|---|
+| Start / Stop recording | `Alt+Shift+V` | Works on Google Meet, Microsoft Teams web, and Zoom web |
+| Pause / Resume recording | `Alt+Shift+P` | Keeps Deepgram alive while muting capture frames |
+| Mark a moment | `Alt+Shift+M` | Drops a timestamped bookmark in the meeting |
+
+Shortcuts can be customized anytime in `chrome://extensions/shortcuts`.
+
+---
+
+## Key Routes
 
 | Route | Purpose |
 |---|---|
-| `/` | Landing page |
-| `/login` | Email magic-link sign in |
-| `/app` | Dashboard (protected by middleware) |
-| `/app/settings` | Language, glossary, quick start, theme |
-| `/app/welcome` | Onboarding shell |
-| `/app/record` | Recorder placeholder (phase 2) |
-| `/privacy` | Privacy & consent note |
-| `/dev/kitchen-sink` | Component gallery (development only) |
-| `/dev/seed` | Sample meetings (`NEXT_PUBLIC_ENABLE_SIMULATOR=1`) |
+| `/` | Marketing landing page & install overview |
+| `/login` | Sign in (email/password + optional Google OAuth) |
+| `/app` | Main workspace: stat tiles, hotkey & live extension sync, recent meetings, synced open action items |
+| `/app/record` | Browser-only or shared-tab recording setup + optional sample simulator |
+| `/app/meetings/[id]/live` | Live streaming transcript, audio level meters, scratchpad, bookmarks |
+| `/app/meetings/[id]` | Notion-style notes editor, AI overview/decisions/action items, speaker tools, Ask, MD/PDF export, Share, Delete |
+| `/app/search` | Full-text search across meetings, transcripts, and summaries (`⌘K` / `Ctrl+K`) |
+| `/app/settings` | Profile, language, custom vocabulary keyterms, hotkey instructions, webhook configuration |
+| `/s/[token]` | Public, read-only (`noindex`) shared meeting view |
+| `/extension` | Extension installation guide and zip download |
+| `/extension/connect` | Auth bridge linking the web session into the MV3 extension |
+| `/privacy` | Privacy, consent, data retention, and deletion disclosure |
 
-## Environment variables
+---
 
-| Variable | Scope | Secret | Purpose |
-|---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | web | no | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | web | no | anon key (RLS protects data) |
-| `NEXT_PUBLIC_APP_URL` | web | no | canonical origin for auth redirects |
-| `NEXT_PUBLIC_ENABLE_SIMULATOR` | web | no | `1` enables `/dev/seed` |
-| `NEXT_PUBLIC_ENABLE_GOOGLE` | web | no | `1` shows Google sign in |
-| `SUPABASE_SERVICE_ROLE_KEY` | server | **yes** | health check, test-user creation, deletion |
-| `DEEPGRAM_API_KEY` | server | **yes** | ephemeral STT tokens (phase 2) |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | server | **yes** | notes generation (phase 4) |
-| `GROQ_API_KEY` / `GROQ_MODEL` | server | **yes** | LLM fallback (phase 4) |
-| `ALLOWED_EXTENSION_IDS` | server | no | CORS allowlist for the STT token route |
-| `LOG_LEVEL` | server | no | `debug` \| `info` \| `warn` \| `error` |
+## Database & Security
 
-Only `NEXT_PUBLIC_*` values reach the browser. The service-role key is guarded by `server-only`
-and must never be imported into a client component.
+- **Strict RLS on all tables**: Every query verifies `meetings.owner_id = auth.uid()` (and child tables derive access via parent meeting ownership). Storage objects under `recordings/{user_id}/{meeting_id}/` are owner-scoped.
+- **Verify two-user isolation**:
+  ```bash
+  cd apps/web
+  node --import tsx scripts/check-db.ts --create-users
+  node --import tsx scripts/check-db.ts
+  ```
+  See [`supabase/tests/rls-check.md`](supabase/tests/rls-check.md).
+- **Idempotent writes**: `unique(meeting_id, source, pass, seq)` guarantees safe retries and offline outbox flushing without duplicate segments.
+- **Permanent deletion**: Storage objects are deleted first; only upon confirmed storage deletion does `rpc delete_meeting_rows` cascade Postgres rows and persist a `deletion_receipts` record.
 
-## Database & security
-
-- **RLS on every table.** Meetings are owned by `owner_id = auth.uid()`; child-table policies
-  check the parent meeting's owner. Storage objects live under `{user_id}/{meeting_id}/`.
-- **Idempotent ingestion.** `unique(meeting_id, source, pass, seq)` lets clients upsert safely
-  through retries and an offline outbox.
-- **Two-pass transcript.** Live segments and the refined pass share one table; `apply_refinement`
-  swaps them atomically.
-- **Permanent deletion.** The API removes storage objects first, then `delete_meeting_rows` cascades
-  rows and writes a receipt. No silent soft-delete.
-- **Consent records.** Every meeting stores the consent version, method and whether the
-  announcement was copied.
-
-Verify isolation with two users:
-
-```bash
-cd apps/web
-node --import tsx scripts/check-db.ts                 # expects RLS CHECK PASSED
-node --import tsx scripts/check-db.ts --create-users  # create the two test users first
-```
-
-See [`supabase/tests/rls-check.md`](supabase/tests/rls-check.md) for the manual procedure.
+---
 
 ## Scripts
 
-| Command | What it does |
+| Command | Description |
 |---|---|
-| `pnpm dev` | Next dev server + workspace watchers |
-| `pnpm build` | Build every package/app |
-| `pnpm -r typecheck` | Strict TypeScript across the workspace |
-| `pnpm -r lint` | ESLint flat config across the workspace |
-| `pnpm -r run test` | Vitest unit tests |
-| `pnpm --filter @vinxa/web build` | Production build of the web app |
-| `pnpm --filter @vinxa/shared test:coverage` | Coverage for errors/retry/time |
-| `pnpm format` | Prettier |
+| `pnpm dev` | Start Next.js dev server and workspace watchers |
+| `pnpm build` | Build all packages and apps |
+| `pnpm --filter @vinxa/extension build` | Bundle MV3 extension (`apps/extension/dist` + `.zip`) |
+| `pnpm -r typecheck` | Run strict TypeScript checking across all workspaces |
+| `pnpm -r lint` | Run ESLint across all workspaces |
+| `pnpm -r run test` | Run all Vitest unit test suites |
+| `pnpm --filter @vinxa/shared test:coverage` | Run `@vinxa/shared` tests with coverage |
+| `pnpm format` | Format codebase with Prettier |
 
-CI (`.github/workflows/ci.yml`) runs install → typecheck → lint → tests → web build.
+---
 
-## Privacy & consent
+## Documentation
 
-No audio is captured in the current build. When recording lands: consent is required before
-capture, the REC indicator is always visible, participants are told, and deletion is permanent with
-a receipt. Providers: Deepgram (transcription), Gemini/Groq (notes), Supabase (storage). Full note:
-[`/privacy`](apps/web/app/privacy/page.tsx).
+| Document | Contents |
+|---|---|
+| [`docs/01-PRD.md`](docs/01-PRD.md) | Product requirements, principles, non-goals, functional specs |
+| [`docs/02-ARCHITECTURE.md`](docs/02-ARCHITECTURE.md) | System topology, ADRs, sequence diagrams, security overview |
+| [`docs/03-DATABASE.md`](docs/03-DATABASE.md) | Entity-relationship diagram, RLS design, tables, deletion flow |
+| [`docs/04-TRANSCRIPTION.md`](docs/04-TRANSCRIPTION.md) | Capture pipeline, AudioWorklet framing, Deepgram Nova-3, echo suppression, refinement |
+| [`docs/05-AI-NOTES.md`](docs/05-AI-NOTES.md) | Cloudflare Workers AI JSON Schema pipeline, grounding, chunking, Ask, webhooks |
+| [`docs/06-DESIGN-SYSTEM.md`](docs/06-DESIGN-SYSTEM.md) | Theme tokens, typography, web screens, extension popup & floating pill |
+| [`docs/07-CONTRACTS.md`](docs/07-CONTRACTS.md) | Error codes, API handlers, Zod schemas, extension protocol, MV3 manifest |
+| [`docs/08-ENGINEERING-STANDARDS.md`](docs/08-ENGINEERING-STANDARDS.md) | Error boundaries, logging/redaction, TypeScript/ESLint standards |
+| [`docs/09-DEPLOYMENT.md`](docs/09-DEPLOYMENT.md) | Supabase, Deepgram, Cloudflare, Vercel, extension packaging & troubleshooting |
 
-## Roadmap
-
-1. **Phase 2** — capture-core, Deepgram streaming, web recorder, live workspace, outbox, latency eval.
-2. **Phase 3** — MV3 extension: tab + mic capture, hotkeys, consent countdown, toolbar pill/badge.
-3. **Phase 4** — refinement, grounded notes, Notion-style doc, search, export, sharing, permanent delete.
+---
 
 ## Contributing
 
-- Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, …).
-- Strict TypeScript: no `any`, no `@ts-ignore`, zod at every boundary.
-- Every I/O boundary returns a typed `AppError`; no empty catches; no `console.log` in app code.
-- Run `pnpm -r typecheck && pnpm -r lint && pnpm -r run test` before opening a PR.
+- Follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, etc.).
+- Keep TypeScript strict (no `any`, no `@ts-ignore`) and validate external inputs with Zod.
+- Guard every I/O boundary with `AppError` and avoid logging transcript text, audio, tokens, emails, or keys.
+- Run `pnpm -r typecheck && pnpm -r lint && pnpm -r run test` before submitting changes.
 
 ## License
 
-Hackathon project — all rights reserved by the authors.
+All rights reserved by the authors.

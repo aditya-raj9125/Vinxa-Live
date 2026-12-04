@@ -1,14 +1,17 @@
-# 06 · Design language, UX and screens
-
-DeepSeek can't see your screenshots, so this document translates them into a precise spec. Build it faithfully — UX/design is 15 % and first impressions drive the "showcase" 10 %.
+# 06 · Design System & Screens
 
 ## 1. Principles
-1. **Calm, editorial, high-contrast.** Big type, generous space, one accent. 2. **Trust is visible:** recording state is never ambiguous.
-3. **Document-first:** a meeting is a Notion-like page you can edit, not a dashboard of widgets. 4. **Fast:** optimistic UI, skeletons, no layout shift.
-5. **Dual theme from day 1** (tokens only; never hard-code colors in components).
 
-## 2. Tokens (CSS variables in packages/ui/src/tokens.css; Tailwind maps to them)
-| Token | Dark (default) | Light |
+1. **Calm, editorial, high-contrast**: Generous spacing, clear typography hierarchy, and one primary accent (`#FFD43B`).
+2. **Visible trust**: Recording state is unambiguous across the extension badge, floating in-page pill, extension popup, and web dashboard.
+3. **Document-first workspace**: A finished meeting opens as an editable Notion-style notes page with linked transcript timestamps.
+4. **Synced dual themes**: Light (warm cream `#FAF8F3`) and dark (`#0A0A0B`) themes driven strictly by CSS variables in `packages/ui/src/tokens.css`.
+
+---
+
+## 2. Design Tokens (`packages/ui/src/tokens.css`)
+
+| Token | Dark (Default in Web UI) | Light |
 |---|---|---|
 | `--bg` | `#0A0A0B` | `#FAF8F3` |
 | `--surface` | `#111113` | `#FFFFFF` |
@@ -16,53 +19,55 @@ DeepSeek can't see your screenshots, so this document translates them into a pre
 | `--border` | `#26262B` | `#E6E1D4` |
 | `--text` | `#F5F3EC` | `#0C0C0D` |
 | `--text-muted` | `#9A9AA3` | `#6B6B72` |
-| `--accent` (action/highlight, from Fontsight) | `#FFD43B` | `#FFD43B` |
-| `--accent-ink` (text on accent) | `#1A1500` | `#1A1500` |
-| `--info` (from AuthKit blue) | `#7CB3FF` | `#2A5BD7` |
-| `--rec` (recording) | `#FF4D4F` | `#E5373A` |
+| `--accent` | `#FFD43B` | `#FFD43B` |
+| `--accent-ink` | `#1A1500` | `#1A1500` |
+| `--info` | `#7CB3FF` | `#2A5BD7` |
+| `--rec` | `#FF4D4F` | `#E5373A` |
 | `--success` / `--warn` | `#3DD68C` / `#F5A524` | `#13A564` / `#C77700` |
-| `--navy-a` / `--navy-b` (hero + auth glow) | `#0B1330` / `#05060F` | `#E9EEFF` / `#FAF8F3` |
-Speaker colors (12): hues spaced ~30°, chroma low; used as a 6 px dot + soft tinted name chip. Contrast AA for text on tint. Radius: 8 / 12 / 20 / pill. Shadows: none in dark (use borders), soft in light.
-Focus ring: 2 px `--accent` offset 2 px. Motion: 150–220 ms ease-out; respect `prefers-reduced-motion`.
 
-## 3. Typography (next/font/google in web; system stack in the extension popup)
-- Headings: **Bricolage Grotesque** 700–800, tight tracking. Emphasis words inside headings: **Instrument Serif Italic** (like "font" in Fontsight's hero).
-- Body/UI: **Inter** 400–600. Timestamps/keys/code: **JetBrains Mono**. Scale: 12 / 14 / 16 / 20 / 28 / 44 / 72. Body 14–15 px in app, 18 px in marketing.
+12 distinct `--speaker-0..11` palette variables tint speaker chips and timeline markers. Motion transitions honor `prefers-reduced-motion`.
 
-## 4. Signature components
-- **Pill button** (primary = accent bg + accent-ink text; secondary = surface-2 + border). **Keycap chip** (`Alt` `Shift` `R`): 28 px tall, 1 px border, bottom 2 px darker edge, mono 12 px.
-- **Annotation chips** on hero: small pills ("Speaker 2 · 00:41", "Decision", "Action: Priya") connected to the headline by 1 px lines — mimics Fontsight's font labels; subtle float animation (disabled for reduced motion).
-- **Glass card** (auth/hero): `background: color-mix(in srgb, var(--surface) 55%, transparent)`, `backdrop-filter: blur(16px)`, 1 px hairline border, 4 tiny corner dots (AuthKit), radial navy glow + faint 32 px dot grid behind.
-- **REC pill:** red dot pulsing (1.2 s), `REC 12:03`, optional mic/tab level meters; same visual in-page (extension content script), web top bar and popup.
-- **Speaker chip, Timestamp link, Pause divider, Overlap chip, Decision card (left accent bar), Action row (checkbox, task, owner avatar, due chip), Callout block, Toggle block (transcript), Slash-menu-free Tiptap editor.**
-- **Toasts** (sonner) for success/errors; **command palette** (⌘/Ctrl+K) for search + actions; **skeletons** everywhere data loads.
+---
 
-## 5. Screens (web)
-1. **Landing `/`** — nav pill (Product · How it works · Privacy · Install). Hero: "Meetings, *minus the note-taking.*" (Instrument Serif italic on "minus the note-taking") + sub "Vinxa Live listens in your browser — no bot — and hands you decisions and action items before your next call." CTAs: **Add to Chrome / Edge** (accent pill) + "Open dashboard". Keycap row "then press Alt Shift R". Animated mock of the live transcript below (typing effect, speaker chips). Sections: How it works (4 steps), Privacy & consent (indicator + deletion), Features grid, FAQ, footer. Dark-first with theme toggle.
-2. **Auth `/login`** — AuthKit look: navy radial glow + dot grid; giant gradient wordmark "Vinxa Live"; glass card "Sign in to Vinxa" with email field + Continue (OTP/magic link) + OR + "Continue with Google". Errors inline with `aria-live`. Also `/extension/connect` (success state: "Extension connected ✓ You can close this tab").
-3. **Onboarding `/app/welcome`** — 3 checklist cards: ① Install extension (auto-detects via ping) ② Test microphone (live meter, device select) ③ Read how consent works (shows the announcement text with Copy). Skippable.
-4. **Dashboard `/app`** — header (logo, ⌘K search, theme toggle, avatar). Greeting + big **Start recording** (accent) and hotkey keycaps. Stat tiles (meetings, hours, open actions). **Open action items** list across meetings (checkbox inline). **Recent meetings** list/grid: title (inline-rename on double-click), date, duration, platform icon, speakers avatars, status chip (Processing…/Ready/Failed+Retry), kebab (Rename, Share, Export, Delete). Empty state with illustration-free hero text. Extension status chip ("Extension connected · v0.1.0").
-5. **Record setup (modal) `/app/record`** — Mode cards: **Microphone only**, **Browser tab + microphone** (recommended), toggle "Multiple people on my mic", language select (English India / Hinglish), device select + live mic meter, **Consent step** (checkbox "I will tell participants this meeting is recorded" + Copy announcement button) → **Start**.
-6. **Live workspace `/app/meetings/[id]/live`** — Top bar: REC pill + timer, source meters (Mic, Tab), connection status, **Pause**, **Stop**, **Mark moment**. Center: Notion-width (720 px) transcript stream: speaker chip + mono timestamp + text; partial line muted italic; pause/overlap markers; "Jump to live" pill. Right rail (collapsible): **Scratchpad** (Tiptap) + bookmarks list. Bottom: debug drawer (`?debug=1`). On Stop → processing stepper (Finalizing audio → Refining speakers → Writing notes → Done) then redirect.
-7. **Meeting page `/app/meetings/[id]`** — Notion-style page. Cover-less. Big editable **title**. Properties row (Date · Duration · Platform · Speakers · Tags · Language). Tabs: **Notes** (default) · **Transcript** · **Ask** (stretch). Notes = editable doc: callout overview; Key points; Decisions (cards); Action items (task list); toggles. Transcript tab = full transcript with search-in-page, speaker filter, rename speakers, edit text, click timestamp. Top-right: Share, Export (MD/PDF), ⋯ (Delete permanently). Processing/failed banners with Retry.
-8. **Search ⌘K + `/app/search`** — instant results: meeting title, snippet with `<mark>`, speaker, timestamp; Enter opens the meeting at `?t=<ms>` (scroll + highlight).
-9. **Settings `/app/settings`** — Profile, Language, Glossary (keyterms chips), Hotkeys (shows current, button "Open extension shortcuts" → instructions for chrome://extensions/shortcuts and edge://extensions/shortcuts), Quick-start toggle (with explicit warning copy), Webhook (stretch), Data (export all, delete account data).
-10. **Shared `/s/[token]`** — read-only notes + transcript, "Recorded with Vinxa Live", no auth, noindex.
-11. **Extension install `/extension`** — steps with screenshots-free instructions (download zip → chrome://extensions → Developer mode → Load unpacked), copyable URLs, version.
-12. **404 / error pages** — branded, with retry and "report" (writes client_errors).
+## 3. Typography
 
-## 6. Extension UI
-- **Popup (360×520):** header (logo, theme follows system), account row. States: *Signed out* → big "Sign in" button; *Ready* → platform detected chip ("Google Meet"), mode toggle (Tab + mic / Mic only), **Start recording** (accent) + keycaps; *Consent* → compact consent card + announce copy button + Start; *Recording* → REC pill + timer, meters, live mini-transcript (last 4 lines, partial in italic), Pause / Stop / Mark moment, "Open live view" link; *Processing* → stepper + "Open notes"; *Error* → plain-language message + action.
-- **In-page pill (Shadow DOM, bottom-left, draggable, 44 px high):** `● REC 12:03 · Pause · Stop`; collapses to dot; consent overlay centered with countdown ring (3 s, Esc cancels, Enter starts now). Never blocks the call UI (z-index high, pointer-events only on pill).
-- **Toolbar badge:** red `REC` while recording, amber `II` paused, `!` error; icon swap to a red-dot variant.
+- **Headings**: Bricolage Grotesque (`font-display`) with Instrument Serif Italic emphasis.
+- **Body / UI**: Inter (`font-sans`).
+- **Timestamps / Hotkey keycaps / Monospace**: JetBrains Mono (`font-mono`).
 
-## 7. Dual theme implementation
-`next-themes` with `attribute="class"`; tokens on `:root` and `.dark`; shadcn components consume tokens. Extension reads `prefers-color-scheme` (class on `<html>`). Test every screen in both themes; no flash of wrong theme (inline script by next-themes).
+---
 
-## 8. Accessibility checklist
-Landmarks + skip link · focus visible · all controls reachable by keyboard · `aria-live="polite"` for transcript updates (throttled; add a "pause announcements" toggle) · min contrast AA · reduced-motion · labels on icon buttons · hit targets ≥ 36 px.
+## 4. Web Application Screens
 
-## 9. Microcopy (use as-is)
-Consent announcement: "Heads-up: I'm using Vinxa Live to transcribe and summarise this meeting. Audio is processed to produce notes and you can ask me to delete it at any time."
-Consent checkbox: "I will let everyone in this meeting know it's being recorded, and I have the right to record it."
-Indicator tooltip: "Vinxa Live is recording this tab and your microphone." Empty state: "No meetings yet. Press Alt+Shift+R in a Meet, Teams or Zoom tab — or start from here."
+1. **Landing `/`**: Hero, live transcript preview mock, How It Works, Privacy & Consent overview, Features grid, and FAQ.
+2. **Auth `/login` & Extension Connect `/extension/connect`**: Email/password login (plus optional Google OAuth), and extension token bridge.
+3. **Onboarding `/app/welcome`**: Extension detection chip, microphone device test meter, and consent overview.
+4. **Dashboard `/app`**:
+   - Top bar with `⌘K` search palette, live **Extension status badge** (`Extension connected` / pulsing red `Recording live`), theme toggle, and account menu.
+   - Summary stat tiles (total meetings, hours recorded, open action items count).
+   - **Hotkey strip**: `Alt` `Shift` `V` with live extension connection & recording sync pill.
+   - **Recent meetings**: Real-time Supabase-synced list with inline double-click rename, status badge, and quick actions.
+   - **Open action items**: Real-time cross-meeting open task list with inline completion checkboxes and links back to each meeting.
+5. **Browser Record Setup `/app/record`**: Mic-only or Tab + Mic selection, Room Mode toggle, language selector, device meter, and explicit consent step (plus optional sample simulator when `NEXT_PUBLIC_ENABLE_SIMULATOR=1`).
+6. **Live Workspace `/app/meetings/[id]/live`**: Live REC header with audio meters, streaming transcript with partials, pause/overlap markers, Tiptap scratchpad, bookmark rail, and post-stop processing stepper.
+7. **Meeting Workspace `/app/meetings/[id]`**:
+   - Editable meeting title, status/platform/duration badges, `Export MD`, `Export PDF`, `Share` / `Revoke share`, `Live view`, and `Delete`.
+   - Real-time synced **Notes** tab (Overview, Key Points, Decisions with timestamp links, Action Items checkboxes, and Tiptap `NotesEditor`), **Transcript** tab (search, speaker filter/rename/merge, inline segment edits, Compare Live vs Refined toggle), and **Ask** tab.
+8. **Global Search `/app/search` & `⌘K` Palette**: Full-text search jumping directly to `/app/meetings/[id]?t=<ms>`.
+9. **Settings `/app/settings`**: Display name, language, keyterms glossary, customizable hotkeys link, Quick-start toggle, and signed webhook configuration.
+10. **Shared Meeting View `/s/[token]`**: Public, `noindex`, read-only view rendering Overview, Key Points, Decisions, Action Items, and speaker-attributed Transcript.
+11. **Extension Install `/extension`**: Sideload instructions (`chrome://extensions` → Load unpacked) and zip download.
+
+---
+
+## 5. Chrome / Edge Extension UI
+
+- **Popup (`apps/extension/public/popup.html`, `src/popup/popup.tsx`)**:
+  - Matches the web dashboard's warm cream (`#FAF8F3`) light theme and `#0A0A0B` dark theme (via `prefers-color-scheme`), rounded `14px`/`16px` cards, rounded `12px` buttons, yellow `#FFD43B` primary actions, and Vinxa ⚡ branding.
+  - **Signed out**: Clean card prompting one-click connection via `/extension/connect`.
+  - **Ready (idle)**: Displays signed-in status (`Ready` green dot), **Tab + Mic** / **Mic only** selector cards, Room Mode toggle, **Start recording**, and hotkey legend (`Alt+Shift+V`, `Alt+Shift+P`, `Alt+Shift+M`).
+  - **Consent**: Checkbox confirmation + one-click announcement copy + **Start capture**.
+  - **Recording / Paused**: Pulsing red `Live` pill, live `REC mm:ss` counter, Mic & Tab level bars, scrolling mini-transcript preview, **Pause/Resume**, **Mark**, **Stop**, and **Open live view ↗**.
+  - **Recording saved (`stopped`)**: Shows **Open meeting ↗** (opens the meeting workspace and resets the popup back to idle) and **Start new meeting** (immediately returns to the idle recorder setup screen).
+- **Floating In-Page Pill (`apps/extension/src/content/pill.ts`)**: Draggable Shadow DOM pill pinned to the bottom-left with live ticking `REC mm:ss` timer, red/amber status dot, **Pause/Resume**, **Stop**, and collapse button.
+- **Toolbar Icon & Badge (`apps/extension/src/background/badge.ts`)**: Swaps to a red-dot icon with red `REC` badge while recording, amber `II` while paused, `!` on errors, or numeric unsynced count.

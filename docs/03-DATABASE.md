@@ -1,8 +1,9 @@
-# 03 · Database design (Supabase Postgres)
+# 03 · Database Design (Supabase Postgres)
 
-Source of truth: `supabase/migrations/0001_init.sql`. This file explains it. Judges review the DB design — be able to explain every table.
+Source of truth: [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql).
 
-## 1. ER overview
+## 1. Entity-Relationship Diagram
+
 ```mermaid
 erDiagram
   auth_users ||--o| profiles : has
@@ -21,50 +22,53 @@ erDiagram
   meetings ||--o{ consent_records : proves
   meetings ||--o{ jobs : tracks
 ```
-`deletion_receipts` and `client_errors` are deliberately **not** FK-linked (receipts must survive deletion; errors must never block a delete).
 
-## 2. Design principles
-1. **Ownership via RLS, not app code.** `meetings.owner_id = auth.uid()`; every child policy checks the parent's owner. The client can write
-   directly to Supabase safely — this is why we need no write API.
-2. **Idempotent ingestion.** `unique(meeting_id, source, pass, seq)`; clients upsert with `ignoreDuplicates` → retries/outbox replays never duplicate.
-3. **Two passes, one table.** `pass = 'live' | 'refined'`. `apply_refinement` swaps atomically in one transaction; failure keeps live.
-4. **Times are integers in ms** on the recording timeline (sample-counter based). Display formatting is the UI's job.
-5. **text + CHECK, not enums:** adding a state later is a one-line migration with no `ALTER TYPE` pain.
-6. **Grounding:** `decisions.segment_ids`, `action_items.segment_ids`, `summaries.key_points[].segment_ids` reference transcript rows.
-   Because refinement replaces segment rows, **run summarisation after refinement** and (if refinement runs later) remap by time (docs/05 §6).
-7. **Privacy by design:** only `source_host` is stored, never full meeting URLs; consent record per meeting; deletion receipt.
-8. **Search:** generated `tsvector` + GIN on segments and summaries, `pg_trgm` on titles; `search_notes` RPC returns `ts_headline` snippets.
-9. **Free-tier budget:** ~1 h meeting ≈ 400–700 segments ≈ <1 MB of rows. 500 MB DB is ample. Audio is in Storage (Opus, ≈ 15 MB/h per source).
+`deletion_receipts` and `client_errors` are intentionally not foreign-keyed to `meetings` so receipts persist after deletion and error logging never blocks erasure.
 
-## 3. Tables (purpose → key columns)
-| Table | Purpose | Notes |
+---
+
+## 2. Design Principles
+
+1. **Ownership via RLS, not application-only checks.** `meetings.owner_id = auth.uid()`; every child table policy joins to `meetings` to verify ownership, allowing safe direct reads/writes from web and extension clients.
+2. **Idempotent segment ingestion.** `unique(meeting_id, source, pass, seq)` lets clients batch-upsert safely through network retries and offline outbox drains.
+3. **Two passes in one table.** `transcript_segments.pass` distinguishes `'live'` and `'refined'`. `rpc apply_refinement` swaps them in a single transaction; failures preserve the `'live'` pass.
+4. **Integer millisecond timeline.** All segment and bookmark times are stored as non-negative integer milliseconds relative to capture start (`sampleIndex / 16`).
+5. **`text + CHECK` constraints.** Status and enum-like columns use `text` with `CHECK` constraints for straightforward migrations without `ALTER TYPE` locks.
+6. **Citation grounding.** `decisions.segment_ids`, `action_items.segment_ids`, and `summaries.key_points[].segment_ids` link AI extractions back to real `transcript_segments` rows. If refinement finishes after summarization, segment IDs are remapped by maximum time overlap.
+7. **Privacy-first storage.** Only `source_host` is stored (never full meeting URLs or query strings); every session stores a `consent_records` row; deletion produces a durable `deletion_receipts` record.
+8. **Built-in Full-Text & Trigram Search.** Generated `tsvector` + GIN indexes on `transcript_segments` and `summaries` alongside `pg_trgm` on `meetings.title` power `rpc search_notes`.
+
+---
+
+## 3. Core Tables
+
+| Table | Purpose | Key Notes |
 |---|---|---|
-| profiles / user_settings | identity + preferences (language, keyterms, quick_start, theme, webhook) | auto-created by trigger on signup |
-| meetings | one recording session | `status` lifecycle: recording → (paused) → processing → ready / failed; `deleting` during erasure |
-| speakers | per-meeting speaker identities | `(source, diar_index)` unique; "You" = (mic,0); rename = update `display_name` |
-| transcript_segments | the transcript | `words` jsonb keeps word-level timings for click-to-seek and pause analysis |
-| meeting_events | start/pause/resume/stop/reconnect/errors | feeds pause markers, quality report, debugging |
-| bookmarks | "mark moment" | hotkey Alt+Shift+M |
-| summaries / decisions / action_items | AI outputs | `created_by` distinguishes AI vs user edits |
-| notes_docs | Notion-style doc JSON (Tiptap) | seeded from AI outputs, user-editable |
-| recordings | audio parts in Storage | `start_ms` offset per part; path prefix = owner id (Storage RLS) |
-| consent_records | proof of consent | version + method + whether announce text was copied |
-| jobs | refine/summarize/title status | unique per (meeting, kind) → idempotent retries |
+| `profiles` & `user_settings` | User identity & preferences | Auto-created by trigger on signup (`language`, `keyterms`, `theme`, `quick_start`, `webhook_url`). |
+| `meetings` | Recording session metadata | Lifecycle: `recording` → `paused` → `processing` → `ready` / `failed` (`deleting` during erasure). |
+| `speakers` | Per-meeting speaker labels | Unique `(meeting_id, source, diar_index)`; local mic defaults to `You` (`mic`, `0`). |
+| `transcript_segments` | Finalized utterances | Includes `words` JSONB with word-level timings and confidence. |
+| `meeting_events` | Telemetry & markers | Records start/pause/resume/stop/reconnect/echo-drop events. |
+| `bookmarks` | User-marked moments | Created via `Alt+Shift+M` or the **Mark** button. |
+| `summaries` / `decisions` / `action_items` | AI-extracted structured notes | `created_by` distinguishes `'ai'` vs `'user'`; `chunk_summaries` stores intermediate map results. |
+| `notes_docs` | Editable Tiptap document | Seeded from AI notes and autosaved on user edits. |
+| `recordings` | Audio part references | Tracks `part_index`, `source`, `start_ms`, and Storage path `{owner_id}/{meeting_id}/...`. |
+| `consent_records` | Proof of user consent | Stores `consent_version`, `method`, and `announce_copied`. |
+| `jobs` | Pipeline job state | Unique per `(meeting_id, kind)` (`refine`, `summarize`, `title`) for idempotent retries. |
 
-## 4. Permanent deletion algorithm (F-DELETE) — implement exactly
-`DELETE /api/meetings/:id` (server route, user JWT client + service-role client):
-1. Verify ownership via user-JWT client (`select id from meetings where id=$1` returns a row, else 404).
-2. `update meetings set status='deleting'` (UI hides it immediately; any live recorder gets a stop signal via Realtime).
-3. List storage objects under `{owner_id}/{meeting_id}/` with the **service-role** client; `remove([...paths])`; verify the remove result count equals the list count.
-   If any fails → return 502 with `code='DELETE_STORAGE_FAILED'`, leave status `deleting` so retry is possible. (Never claim success.)
-4. Call `rpc delete_meeting_rows(meeting_id, objectsDeleted)` with the **user** client → cascades every child row + writes receipt.
-5. Re-check: `select count(*)` from meetings/segments returns 0 and `storage.list` is empty. Return the receipt JSON to the UI ("Deleted: 412 segments, 6 audio files").
-Never log transcript content during deletion.
+---
 
-## 5. Typed access
-Generate types: `pnpm dlx supabase gen types typescript --project-id <ref> > packages/shared/src/db.types.ts` (or write the types by hand from the SQL if the
-CLI is unavailable). Wrap Supabase calls in repository functions in `packages/shared`/`apps/web/lib/repos/*` that map `PostgrestError` → `AppError`:
-`23505`→CONFLICT, `42501`→FORBIDDEN, `PGRST116`→NOT_FOUND, `P0002`→NOT_FOUND, `28000`→UNAUTHENTICATED, otherwise DB_ERROR.
+## 4. Permanent Deletion Flow (`DELETE /api/meetings/:id`)
 
-## 6. Keep-alive (free tier pauses after 7 idle days)
-Add `.github/workflows/keepalive.yml`: cron every 3 days, `curl` the web app `/api/health` which runs a trivial `select 1` through Supabase REST.
+1. Verify meeting ownership using the authenticated user Supabase client (`404` if not found).
+2. Set `meetings.status = 'deleting'` so the UI hides the meeting and any active session stops.
+3. List all objects under `{owner_id}/{meeting_id}/` in the private `recordings` Storage bucket via the service-role client and delete them; abort with `502 DELETE_STORAGE_FAILED` if Storage removal count does not match.
+4. Execute `rpc delete_meeting_rows(meeting_id, objectsDeleted)` using the user client to cascade-delete all child rows and record an audit row in `deletion_receipts`.
+5. Confirm `0` remaining rows and `0` Storage objects, then return the receipt to the client.
+
+---
+
+## 5. Realtime Publication & Keep-Alive
+
+- **Realtime**: `supabase_realtime` publishes `transcript_segments`, `meetings`, and `meeting_events`; web components also listen to `summaries`, `decisions`, and `action_items` updates paired with pipeline completion refreshes.
+- **Health / Keep-Alive**: `.github/workflows/keepalive.yml` pings `GET /api/health` (`select 1`) on a schedule to keep free-tier projects active.

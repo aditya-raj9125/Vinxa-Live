@@ -1,45 +1,36 @@
-# 08 · Engineering standards (written for reviewers at Google/Meta-grade teams)
+# 08 · Engineering Standards
 
-## 1. Error handling (mandatory patterns)
-1. **Boundary rule:** every I/O call (fetch, WebSocket, Supabase, Chrome API, getUserMedia, FileReader, JSON.parse) is inside `try/catch` or a helper that returns `Result`.
-   Convert to `AppError` with a stable `code`; attach `cause`; never rethrow raw `Error`.
-2. **No empty catch.** A catch block must: log (logger), convert/propagate, or handle with documented fallback. Comment WHY when intentionally ignoring.
-3. **Server:** `withApi({auth, schema})(handler)` does: request id, auth check, zod parse (→ 400 VALIDATION), try/catch → JSON error, timing log, never leaks stack/cause to client.
-4. **Client:** `useAsyncAction()` hook → `{run, pending, error}`; show user-safe message via toast; retry affordance if `retryable`. React Error Boundaries at layout + route `error.tsx`.
-5. **Extension:** every `chrome.runtime.onMessage` handler wrapped by `safeHandler` (try/catch, always responds, `return true` for async). `chrome.runtime.lastError` is checked in callbacks.
-6. **Promises:** no floating promises (`@typescript-eslint/no-floating-promises` on). Use `void` + `.catch(logger.error)` for fire-and-forget.
-7. **Timeouts:** all network calls have `AbortSignal.timeout(ms)`; retries only for idempotent operations, with backoff + jitter.
-8. **Optimistic UI** (rename, checkbox, speaker rename): apply immediately, rollback + toast on failure.
-9. **Validation:** zod at every trust boundary (API body, env, runtime messages, LLM output, Deepgram messages, DB RPC JSON).
-10. **Invariants:** `assertNever` in switch over unions; `invariant(cond,msg)` for programmer errors (throws `AppError('INTERNAL')`).
+## 1. Error Handling
 
-## 2. Logging
-`createLogger(scope)` → `{debug,info,warn,error}`; JSON lines on server (`ts, level, scope, msg, requestId, code`); prefix-only in browser; level via `LOG_LEVEL`.
-**Redaction:** never pass transcript text, audio, emails, tokens, API keys. Helper `redact(obj)` strips keys matching `/token|key|secret|authorization|password|text|email/i`.
-Client errors → `/api/client-errors` (sampled 1/1 for errors, size ≤ 2 KB).
+1. **Boundary rule**: Every I/O boundary (`fetch`, WebSocket, Supabase, Chrome APIs, `getUserMedia`, `JSON.parse`) is wrapped in `try/catch` or returns a `Result`, normalizing failures to `AppError` with a stable `ErrorCode` and `cause`.
+2. **No empty catches**: Catch blocks must log via `createLogger`, convert/propagate `AppError`, or document any intentional ignore.
+3. **Server routes**: Wrap Next.js route handlers with `withApi({ auth, query, schema })` for request ID correlation, JWT/session validation, Zod parsing (`400 VALIDATION`), timing logs, and safe error serialization.
+4. **Client UI**: Optimistic updates (title rename, action item completion, speaker rename) revert cleanly with toast feedback on failure. Route-level error boundaries (`error.tsx`) handle unexpected render failures.
+5. **Extension runtime**: Every `chrome.runtime.onMessage` handler uses `safeHandler()` with Zod validation, explicit `chrome.runtime.lastError` handling, and structured responses.
+6. **Promises & timeouts**: No floating promises (`@typescript-eslint/no-floating-promises`). Network calls use timeouts and bounded retries with exponential backoff + jitter only for idempotent operations.
+7. **Validation**: Zod validation at every trust boundary (API request bodies, env config, extension runtime messages, LLM JSON outputs, Deepgram payloads).
 
-## 3. TypeScript & lint
-`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` (relax only with justification), `noImplicitOverride`. ESLint: `@typescript-eslint/recommended-type-checked`, `no-explicit-any`, `no-floating-promises`,
-`consistent-type-imports`, `import/no-cycle`. Prettier. Conventional Commits. Path aliases via tsconfig (`@vinxa/*`). No default exports except Next.js pages/layouts.
-No file > 400 lines; no function > 60 lines without reason; pure logic separated from I/O so it's unit-testable.
+---
 
-## 4. Testing
-Vitest. Required unit tests: `buildSegments`, `SegmentAssembler` (boundaries, speaker change, pause), echo suppression, `StreamingTranscriber` reconnect + offset math (fake WebSocket + fake timers),
-Outbox (retry/backoff/dedupe with fake-indexeddb), zod schemas, `remapSegmentIds`, notes ref-mapping, export formatters, time formatting, SSRF guard, webhook signing, AppError mapping.
-Route handler tests with mocked Supabase/Deepgram (happy path + each error path). Manual QA checklist in docs/04 §11 and docs/11. CI: GitHub Actions `pnpm i --frozen-lockfile && typecheck && lint && test && build`.
+## 2. Logging & Redaction
 
-## 5. Security
-RLS verified by a SQL test script (`supabase/tests/rls.sql` or documented manual check with two users). No secrets in client bundles (grep the build output for `service_role`/`DEEPGRAM`).
-Security headers (`next.config`): CSP (self + Supabase + Deepgram + fonts), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy: microphone=(self), display-capture=(self)`.
-Cookies httpOnly via @supabase/ssr. Rate limit token route. Validate `Origin` for CORS. Webhook SSRF guard. `noindex` on `/s/*` and `/app/*`. Dependencies pinned; run `pnpm audit --prod` once.
+- Use `createLogger(scope)` emitting structured JSON lines server-side (`ts`, `level`, `scope`, `msg`, `requestId`, `code`) controlled by `LOG_LEVEL`.
+- **PII / Secret Redaction**: Never log transcript text, audio buffers, emails, tokens, or API keys. Keys matching `/token|key|secret|authorization|password|text|email/i` are stripped automatically.
 
-## 6. Performance
-Web: RSC for static parts, client components only where needed, virtualized transcript list (`@tanstack/react-virtual`) above 300 rows, memoized rows, throttle partial updates to 150 ms,
-`requestAnimationFrame` batching for meters. Extension: no React in the service worker; popup < 150 KB gz target.
+---
 
-## 7. Documentation approach
-`README.md` (what/why, quickstart, architecture image, env, scripts, deploy, troubleshooting) · `docs/` (this kit, kept in sync) · `docs/PROGRESS.md` · TSDoc on public functions of packages · ADRs in docs/02 ·
-`CHANGELOG` via conventional commits · inline comments explain *why*, not *what*.
+## 3. TypeScript & Code Style
 
-## 8. Reviewer checklist (run before each phase commit)
-[ ] No `any`/ts-ignore [ ] every external call guarded [ ] no PII in logs [ ] loading/empty/error states [ ] both themes [ ] keyboard path [ ] tests for new logic [ ] contracts doc updated [ ] no unused deps [ ] secrets absent from client bundle
+- Strict TypeScript (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`).
+- ESLint `@typescript-eslint/recommended-type-checked`, `no-explicit-any`, `consistent-type-imports`, `import/no-cycle`.
+- Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, etc.).
+- Separate pure logic (segmentation, echo suppression, grounding, markdown/PDF formatting, webhook signing) from I/O for isolated unit testing.
+
+---
+
+## 4. Testing & Security
+
+- **Vitest** suites cover `@vinxa/shared`, `@vinxa/capture-core`, `@vinxa/extension`, and `@vinxa/web` (with mocked network/Chrome APIs).
+- **CI** (`.github/workflows/ci.yml`) enforces `pnpm install --frozen-lockfile`, `typecheck`, `lint`, `test`, and production build.
+- **RLS Verification**: Two-user database isolation script (`apps/web/scripts/check-db.ts` + [`supabase/tests/rls-check.md`](../supabase/tests/rls-check.md)).
+- **Security Headers & Cookies**: CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`, httpOnly SSR session cookies, SSRF IP filtering for webhooks, and `noindex` on `/s/*` and `/app/*`.

@@ -1,17 +1,17 @@
 %% Export to PNG/SVG with: npx @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture.svg
 flowchart LR
-  subgraph Browser["Chrome / Edge"]
-    EXT["Extension (MV3)\nservice worker · offscreen doc · popup · content pill"]
-    WEB["Web dashboard (Next.js)\nrecording page · meetings · search"]
+  subgraph Browser["Chrome / Edge Client"]
+    EXT["MV3 Extension\nService Worker · Offscreen · Popup · Pill"]
+    WEB["Web Dashboard (Next.js)\nLive View · Meetings · Search"]
     CORE["@vinxa/capture-core\nAudioGraph · StreamingTranscriber · SegmentAssembler · Outbox"]
   end
   EXT --- CORE
   WEB --- CORE
-  CORE -- "PCM16 16 kHz ×2 sources (WS, ephemeral token)" --> DG["Deepgram Nova-3 streaming"]
-  CORE -- "segments (RLS upsert) + audio parts" --> SB[("Supabase\nPostgres · Auth · Storage · Realtime")]
-  WEB -- "/api/stt/token · /api/meetings/:id/jobs/* · export · delete" --> API["Next.js Route Handlers (Vercel)"]
+  CORE -- "PCM16 16 kHz WebSocket (ephemeral token)" --> DG["Deepgram Nova-3 Streaming"]
+  CORE -- "RLS segment upserts + Opus audio parts" --> SB[("Supabase\nPostgres · Auth · Storage · Realtime")]
+  WEB -- "/api/stt/token · jobs/* · export · share · delete" --> API["Next.js Route Handlers (Vercel)"]
   API --> SB
-  API --> DGB["Deepgram pre-recorded (refinement)"]
-  API --> LLM["Gemini (free) / Groq fallback"]
-  SB -- "Realtime: segment inserts" --> WEB
-  API -- "signed webhook" --> HOOK["Azure DevOps / Jira / Slack"]
+  API --> DGB["Deepgram Pre-recorded (Refinement)"]
+  API --> CF["Cloudflare Workers AI (@cf/meta/llama-3.1-8b-instruct-fast)"]
+  SB -- "Realtime updates (meetings · segments · action items)" --> WEB
+  API -- "Signed HTTPS webhook" --> HOOK["Azure DevOps / Jira / Slack"]
