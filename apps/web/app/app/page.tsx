@@ -4,6 +4,7 @@ import { getProfile } from '@/lib/repos/profile';
 import { listMeetings } from '@/lib/repos/meetings';
 import { createClient } from '@/lib/supabase/server';
 import { ExtensionStatusChip } from '@/components/app/extension-status-chip';
+import { OpenActionsList, type DashboardActionItem } from '@/components/app/open-actions-list';
 import { StatTiles } from '@/components/app/stat-tiles';
 import { RecentMeetings } from '@/components/app/recent-meetings';
 
@@ -22,9 +23,29 @@ export default async function DashboardPage() {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ data: { user } }, { data: openActionsRaw }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase
+      .from('action_items')
+      .select('id, meeting_id, task, owner_name, due_text, priority, status, meetings(title)')
+      .eq('status', 'open')
+      .order('created_at', { ascending: false })
+      .limit(30),
+  ]);
+
+  const openActions: DashboardActionItem[] = (openActionsRaw ?? []).map((row) => {
+    const meetingObj = row.meetings as unknown as { title?: string } | null;
+    return {
+      id: row.id,
+      meeting_id: row.meeting_id,
+      task: row.task,
+      owner_name: row.owner_name,
+      due_text: row.due_text,
+      priority: row.priority,
+      status: row.status,
+      meeting_title: meetingObj?.title ?? 'Untitled meeting',
+    };
+  });
 
   const meetings = meetingsResult.value;
   const profileName = profileResult.ok ? profileResult.value?.display_name : undefined;
@@ -58,7 +79,7 @@ export default async function DashboardPage() {
         <ExtensionStatusChip variant="hotkey" />
       </div>
 
-      <StatTiles meetings={meetings.length} totalMs={totalMs} openActions={0} />
+      <StatTiles meetings={meetings.length} totalMs={totalMs} openActions={openActions.length} />
 
       <section aria-labelledby="recent-meetings">
         <div className="mb-3 flex items-end justify-between">
@@ -89,10 +110,7 @@ export default async function DashboardPage() {
         <h2 id="open-actions" className="mb-3 font-display text-xl font-bold tracking-tight">
           Open action items
         </h2>
-        <EmptyState
-          title="No open actions yet"
-          description="Action items appear here once your first meeting notes are generated. Owners and due dates are only filled when someone actually says them."
-        />
+        <OpenActionsList initialItems={openActions} />
       </section>
     </div>
   );
